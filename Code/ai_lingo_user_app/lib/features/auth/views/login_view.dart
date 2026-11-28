@@ -1,5 +1,7 @@
 import 'package:ai_lingo_user_app/core/theme/app_colors.dart';
+import 'package:ai_lingo_user_app/features/auth/services/auth_services.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_button.dart';
+import 'package:ai_lingo_user_app/features/auth/widgets/custom_dialog.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_text.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_text_field.dart';
 import 'package:ai_lingo_user_app/features/auth/views/en_level_selection.dart';
@@ -29,10 +31,30 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _login() async {
+    if (_loading) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
-    // TODO: call login
-    if (mounted) setState(() => _loading = false);
+    try {
+      await AuthService.instance.signIn(
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+      if (!mounted) return;
+      // TODO: when Home exists -> level == null ? LevelSelectionScreen : Home
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const LevelSelectionScreen()),
+      );
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      await CustomDialog.showInfo(
+        context,
+        title: 'Login failed',
+        message: e.message,
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -161,15 +183,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         // ---------------- Login button ----------------
                         CustomDarkButton(
                           text: 'Login',
-                          onTap: () {
-                            Navigator.pushReplacement(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    const LevelSelectionScreen(),
-                              ),
-                            );
-                          },
+                          onTap: _login,
                           isLoading: _loading,
                         ),
                         const SizedBox(height: 18),

@@ -1,4 +1,6 @@
 import 'package:ai_lingo_admin_app/core/theme/app_colors.dart';
+import 'package:ai_lingo_admin_app/features/auth/services/admin_auth_services.dart';
+import 'package:ai_lingo_admin_app/features/auth/widgets/custom_dialog.dart';
 import 'package:ai_lingo_admin_app/features/shell/views/main_shell_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -28,10 +30,29 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _login() async {
+    if (_loading) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
-    // TODO: call login
-    if (mounted) setState(() => _loading = false);
+    try {
+      await AdminAuthService.instance.signIn(
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const MainShellView()),
+      );
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      await CustomDialog.showInfo(
+        context,
+        title: 'Login failed',
+        message: e.message,
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override

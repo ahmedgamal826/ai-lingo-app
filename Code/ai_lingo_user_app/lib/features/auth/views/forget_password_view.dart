@@ -1,7 +1,9 @@
 import 'package:ai_lingo_user_app/core/theme/app_colors.dart';
+import 'package:ai_lingo_user_app/features/auth/services/auth_services.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_app_bar.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_button.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_card.dart';
+import 'package:ai_lingo_user_app/features/auth/widgets/custom_dialog.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_text.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_text_field.dart';
 import 'package:flutter/material.dart';
@@ -28,19 +30,27 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   Future<void> _send() async {
+    if (_loading) return;
     if (!_formKey.currentState!.validate()) return;
+    final email = _emailController.text.trim();
     setState(() => _loading = true);
-    // TODO: call send reset link, then open the next screen only on success.
-    if (mounted) setState(() => _loading = false);
-    if (!mounted) return;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ResetEmailSentScreen(
-            // email: _emailController.text.trim()
-            ),
-      ),
-    );
+    try {
+      await AuthService.instance.sendPasswordReset(email);
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => ResetEmailSentScreen(email: email)),
+      );
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      await CustomDialog.showInfo(
+        context,
+        title: 'Something went wrong',
+        message: e.message,
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -120,7 +130,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                 textInputAction: TextInputAction.done,
                                 autofillHints: const [AutofillHints.email],
                                 onSubmitted: _send,
-                                validator: (v) => (v == null ||
+                                validator: (v) =>
+                                    (v == null ||
                                         !v.contains('@') ||
                                         !v.contains('.'))
                                     ? 'Enter a valid email'
@@ -131,16 +142,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                               // ---------------- Button ----------------
                               CustomDarkButton(
                                 text: 'Send Reset Link',
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => ResetEmailSentScreen(
-                                          // email: _emailController.text.trim()
-                                          ),
-                                    ),
-                                  );
-                                },
+                                onTap: _send,
                                 isLoading: _loading,
                               ),
                               const SizedBox(height: 16),
