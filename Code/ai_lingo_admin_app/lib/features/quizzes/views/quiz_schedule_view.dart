@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../models/quiz_models.dart';
+import '../viewmodels/quizzes_cubit.dart';
 import '../widgets/quiz_action_button.dart';
 import '../widgets/quiz_chip.dart';
 import '../widgets/quiz_dropdown.dart';
@@ -12,6 +15,7 @@ import '../widgets/quiz_summary_card.dart';
 import 'quiz_published_view.dart';
 
 /// Schedule Weekly Test: pick when the test opens and closes, then publish.
+/// Publishing saves the dates and moves the quiz from Draft to Scheduled.
 class QuizScheduleView extends StatefulWidget {
   const QuizScheduleView({super.key, required this.week, required this.title});
 
@@ -33,10 +37,31 @@ class _QuizScheduleViewState extends State<QuizScheduleView> {
 
   static const List<String> _zones = ['UTC · Coordinated Universal Time'];
 
-  // Temporary sample values (match Figma). The Cubit will provide real data.
-  DateTime _opens = DateTime(2026, 11, 20, 9, 0);
-  DateTime _closes = DateTime(2026, 11, 22, 20, 0);
+  Quiz? _quiz;
+  late DateTime _opens;
+  late DateTime _closes;
   String _zone = _zones.first;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final quiz = context.read<QuizzesCubit>().quizByWeek(
+      widget.week,
+      widget.title,
+    );
+    _quiz = quiz;
+
+    if (quiz != null && quiz.opensAt > 0 && quiz.closesAt > 0) {
+      _opens = DateTime.fromMillisecondsSinceEpoch(quiz.opensAt);
+      _closes = DateTime.fromMillisecondsSinceEpoch(quiz.closesAt);
+    } else {
+      // Default: opens tomorrow at 9:00 AM, closes two days later at 8:00 PM.
+      final now = DateTime.now();
+      _opens = DateTime(now.year, now.month, now.day + 1, 9);
+      _closes = DateTime(_opens.year, _opens.month, _opens.day + 2, 20);
+    }
+  }
 
   static String _date(DateTime d) =>
       '${_months[d.month - 1]} ${d.day}, ${d.year}';
@@ -93,15 +118,42 @@ class _QuizScheduleViewState extends State<QuizScheduleView> {
     if (picked != null) setState(() => _closes = _withTime(_closes, picked));
   }
 
-  void _publish() {
-    if (!_closes.isAfter(_opens)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Closing time must be after opening time.'),
-        ),
-      );
+  void _toast(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _publish() async {
+    if (_busy) return;
+
+    final quiz = _quiz;
+    if (quiz == null) {
+      _toast('Could not find this quiz. Go back and try again.');
       return;
     }
+    if (quiz.questionCount == 0) {
+      _toast('Add at least one question before publishing.');
+      return;
+    }
+    if (!_closes.isAfter(_opens)) {
+      _toast('Closing time must be after opening time.');
+      return;
+    }
+
+    final cubit = context.read<QuizzesCubit>();
+    setState(() => _busy = true);
+    try {
+      await cubit.publishQuiz(quiz.id, _opens, _closes);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _toast('Could not publish the quiz. Please try again.');
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => QuizPublishedView(
@@ -159,6 +211,14 @@ class _QuizScheduleViewState extends State<QuizScheduleView> {
 
   @override
   Widget build(BuildContext context) {
+    final quiz = _quiz;
+    final details = quiz == null
+        ? widget.week
+        : '${widget.week} · ${quiz.level} · ${quiz.questionCount} questions · ${quiz.durationMinutes} minutes';
+    final note = quiz == null || quiz.questionCount == 0
+        ? 'No questions yet. Add questions before publishing.'
+        : 'All questions have a correct answer';
+
     return QuizScaffold(
       title: 'Schedule Weekly Test',
       body: ListView(
@@ -169,11 +229,7 @@ class _QuizScheduleViewState extends State<QuizScheduleView> {
             child: QuizChip('STEP 3 OF 3 · SCHEDULE', letterSpacing: 0.5),
           ),
           SizedBox(height: 16.h),
-          QuizSummaryCard(
-            title: widget.title,
-            details: '${widget.week} · B1 · 20 questions · 20 minutes',
-            note: 'All questions have a correct answer',
-          ),
+          QuizSummaryCard(title: widget.title, details: details, note: note),
           SizedBox(height: 20.h),
           _sectionTitle('Test opens'),
           _dateTimeRow(
@@ -204,7 +260,7 @@ class _QuizScheduleViewState extends State<QuizScheduleView> {
           ),
           SizedBox(height: 24.h),
           QuizActionButton.primary(
-            label: 'Publish & Schedule Test',
+            label: _busy ? 'Publishing...' : 'Publish & Schedule Test',
             iconName: 'calendar-check',
             onTap: _publish,
           ),
