@@ -2,27 +2,27 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../models/complaint_models.dart';
 import '../services/complaints_service.dart';
-import '../services/mock_complaints_service.dart';
+import '../services/local_complaints_service.dart';
 import 'complaint_details_state.dart';
 
 /// ViewModel for the Admin Complaint Details & Reply screen.
 class ComplaintDetailsCubit extends Cubit<ComplaintDetailsState> {
   ComplaintDetailsCubit({
     required this.complaintId,
-    this._initialComplaint,
+    this.initialComplaint,
     ComplaintsService? service,
-  }) : _service = service ?? MockComplaintsService.instance,
+  }) : _service = service ?? LocalComplaintsService.instance,
        super(ComplaintDetailsState.initial()) {
     _load();
   }
 
   final String complaintId;
-  final ComplaintItem? _initialComplaint;
+  final ComplaintItem? initialComplaint;
   final ComplaintsService _service;
   bool _submitLocked = false;
 
   Future<void> _load() async {
-    final seed = _initialComplaint;
+    final seed = initialComplaint;
     if (seed != null && seed.id == complaintId) {
       emit(
         state.copyWith(

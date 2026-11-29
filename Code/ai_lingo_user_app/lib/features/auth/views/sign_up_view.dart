@@ -1,10 +1,12 @@
 import 'package:ai_lingo_user_app/core/theme/app_colors.dart';
+import 'package:ai_lingo_user_app/features/auth/services/auth_services.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_app_bar.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_button.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_dialog.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_text.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_text_field.dart';
 import 'package:ai_lingo_user_app/features/auth/views/login_view.dart';
+import 'package:ai_lingo_user_app/features/auth/views/en_level_selection.dart';
 import 'package:flutter/material.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -44,8 +46,27 @@ class _SignUpScreenState extends State<SignUpScreen> {
       return;
     }
     setState(() => _loading = true);
-    // TODO: call sign up
-    if (mounted) setState(() => _loading = false);
+    try {
+      await AuthService.instance.signUp(
+        name: _nameController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const LevelSelectionScreen()),
+      );
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      await CustomDialog.showInfo(
+        context,
+        title: 'Sign up failed',
+        message: e.message,
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -192,14 +213,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       // ---------------- Button ----------------
                       CustomDarkButton(
                         text: 'Sign Up',
-                        onTap: () {
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const LoginScreen(),
-                            ),
-                          );
-                        },
+                        onTap: _signUp,
                         isLoading: _loading,
                       ),
                       const SizedBox(height: 12),

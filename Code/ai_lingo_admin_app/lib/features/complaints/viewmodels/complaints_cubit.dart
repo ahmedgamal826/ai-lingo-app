@@ -4,13 +4,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../models/complaint_models.dart';
 import '../services/complaints_service.dart';
-import '../services/mock_complaints_service.dart';
+import '../services/local_complaints_service.dart';
 import 'complaints_state.dart';
 
 /// ViewModel for the Admin Complaints screen.
 class ComplaintsCubit extends Cubit<ComplaintsState> {
   ComplaintsCubit({ComplaintsService? service})
-    : _service = service ?? MockComplaintsService.instance,
+      : _service = service ?? LocalComplaintsService.instance,
       super(ComplaintsState.initial()) {
     _bootstrap();
   }

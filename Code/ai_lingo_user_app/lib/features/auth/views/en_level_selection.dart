@@ -1,8 +1,14 @@
+import 'dart:async';
+
 import 'package:ai_lingo_user_app/core/theme/app_colors.dart';
+import 'package:ai_lingo_user_app/features/auth/services/auth_services.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_app_bar.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_button.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_card.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_text.dart';
+import 'package:ai_lingo_user_app/features/home/views/main_shell_view.dart';
+import 'package:ai_lingo_user_app/features/profile/services/profile_storge.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class _Level {
@@ -19,16 +25,12 @@ const _levels = [
   _Level('C1–C2', 'Advanced', 'I want to refine my fluency.'),
 ];
 
-/// Learner · English level selection  (Frame: 390 x 844)
-///   App bar (title + small caps subtitle)
-///   Screen content: padding horizontal 20, top 20
-///     ├─ Title (Fill x Hug, 26 bold, line height 140%)
-///     ├─ Subtitle
-///     ├─ 4 x Level option (gap 16)
-///     ├─ Flexible space
-///     └─ Button (Start My Journey)
 class LevelSelectionScreen extends StatefulWidget {
-  const LevelSelectionScreen({super.key});
+  const LevelSelectionScreen({super.key, this.isEditing = false});
+
+  /// false: first time after sign up (opens Home when done).
+  /// true : opened later from the learning preferences (just goes back).
+  final bool isEditing;
 
   @override
   State<LevelSelectionScreen> createState() => _LevelSelectionScreenState();
@@ -36,9 +38,57 @@ class LevelSelectionScreen extends StatefulWidget {
 
 class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
   int _selected = 1; // Intermediate (as in the design)
+  bool _saving = false;
 
-  void _start() {
-    // TODO: save the selected level (_levels[_selected]) then go Home
+  @override
+  void initState() {
+    super.initState();
+    _loadSaved();
+  }
+
+  /// Pre-selects the level saved on this device (if any).
+  Future<void> _loadSaved() async {
+    final code = await ProfileStorage.getLevelCode();
+    if (code == null || !mounted) return;
+    final index = _levels.indexWhere((l) => l.badge == code);
+    if (index != -1) setState(() => _selected = index);
+  }
+
+  Future<void> _start() async {
+    if (_saving) return;
+    final level = _levels[_selected];
+    setState(() => _saving = true);
+    try {
+      // 1) Local copy (SharedPreferences): instant and works offline.
+      await ProfileStorage.saveLevel(title: level.title, code: level.badge);
+
+      // 2) Cloud copy (Firestore): not awaited, so a slow connection never
+      //    blocks the user. A failure is only logged.
+      unawaited(_saveToCloud(level));
+
+      if (!mounted) return;
+      if (widget.isEditing) {
+        Navigator.pop(context, true); // back to the learning preferences
+        return;
+      }
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const MainShellView()),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _saveToCloud(_Level level) async {
+    try {
+      await AuthService.instance.saveLevel(
+        title: level.title,
+        code: level.badge,
+      );
+    } catch (e) {
+      debugPrint('Saving the level to Firestore failed: $e');
+    }
   }
 
   Widget _badge(String text, bool selected) {
@@ -66,9 +116,10 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
       backgroundColor: const Color(0xFFF8F9FC),
       body: Column(
         children: [
-          const AuthAppBar(
-            title: 'Make it yours',
-            subtitle: 'ACCOUNT CREATED · LAST STEP',
+          AuthAppBar(
+            child: const SizedBox(),
+            title: widget.isEditing ? 'Learning level' : 'Make it yours',
+            subtitle: widget.isEditing ? null : 'ACCOUNT CREATED · LAST STEP',
           ),
           Expanded(
             child: SafeArea(
@@ -128,9 +179,14 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
                             // ---------------- Button ----------------
                             const SizedBox(height: 24),
                             CustomDarkButton(
-                              text: 'Start My Journey',
-                              icon: Icons.arrow_forward_rounded,
+                              text: widget.isEditing
+                                  ? 'Save'
+                                  : 'Start My Journey',
+                              icon: widget.isEditing
+                                  ? null
+                                  : Icons.arrow_forward_rounded,
                               onTap: _start,
+                              isLoading: _saving,
                             ),
                             const SizedBox(height: 24),
                           ],

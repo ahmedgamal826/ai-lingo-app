@@ -1,11 +1,36 @@
+import 'package:ai_lingo_admin_app/core/theme/app_colors.dart';
+import 'package:ai_lingo_admin_app/features/auth/views/login_view.dart';
+import 'package:ai_lingo_admin_app/firebase_options.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'core/constants/app_strings.dart';
+import 'features/dashboard/services/local_dashboard_service.dart';
+import 'features/profile/admin_profile_feature.dart';
+import 'features/quizzes/services/local_quizzes_service.dart';
+import 'features/quizzes/viewmodels/quizzes_cubit.dart';
 import 'features/shell/views/main_shell_view.dart';
 
-void main() {
-  runApp(const MyApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  runApp(
+    // The QuizzesCubit lives above MaterialApp so every screen (dashboard,
+    // quizzes tab, create quiz...) can read it. Its data is stored locally
+    // with SharedPreferences, and important actions are logged to the
+    // dashboard's "Recent activities".
+    // TODO: replace the local services with the API ones later.
+    BlocProvider<QuizzesCubit>(
+      create: (_) => QuizzesCubit(
+        LocalQuizzesService(),
+        activityLog: LocalDashboardService(),
+      )..load(),
+      child: const AdminProfileFeatureProvider(child: MyApp()),
+    ),
+  );
 }
 
 class MyApp extends StatelessWidget {
@@ -21,10 +46,26 @@ class MyApp extends StatelessWidget {
         return MaterialApp(
           title: AppStrings.appName,
           debugShowCheckedModeBanner: false,
+          theme: ThemeData(
+            useMaterial3: true,
+            scaffoldBackgroundColor: AppColors.indicatorInactive,
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: AppColors.primary,
+              primary: AppColors.primary,
+              surface: AppColors.white,
+            ),
+            fontFamily: 'Roboto',
+            appBarTheme: const AppBarTheme(
+              backgroundColor: AppColors.white,
+              foregroundColor: AppColors.textPrimary,
+              elevation: 0,
+            ),
+          ),
           home: child,
+          routes: {...adminProfileRoutes()},
         );
       },
-      child: const MainShellView(),
+      child: const LoginScreen(),
     );
   }
 }

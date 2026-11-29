@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -10,13 +13,17 @@ import '../widgets/notifications_header.dart';
 import '../widgets_core/custom_bottom_nav_bar.dart';
 
 class NotificationsView extends StatefulWidget {
-  const NotificationsView({super.key});
+  const NotificationsView({super.key, this.showBottomNavigationBar = true});
+
+  final bool showBottomNavigationBar;
 
   @override
   State<NotificationsView> createState() => _NotificationsViewState();
 }
 
 class _NotificationsViewState extends State<NotificationsView> {
+  static const String _notificationsStorageKey = 'saved_notifications';
+
   int _selectedFilter = 0;
   int _selectedNav = 3;
   final List<NotificationData> _notifications = [
@@ -62,6 +69,52 @@ class _NotificationsViewState extends State<NotificationsView> {
     ),
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    _loadNotifications();
+  }
+
+  Future<void> _loadNotifications() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedData = prefs.getString(_notificationsStorageKey);
+
+      if (savedData == null) {
+        await _saveNotifications();
+        return;
+      }
+
+      final decoded = jsonDecode(savedData) as List<dynamic>;
+      final restoredNotifications = decoded
+          .map((item) => NotificationData.fromJson(
+                Map<String, dynamic>.from(item as Map),
+              ))
+          .toList();
+
+      if (!mounted) return;
+      setState(() {
+        _notifications
+          ..clear()
+          ..addAll(restoredNotifications);
+      });
+    } catch (error) {
+      // Keep the default notifications if saved data is missing or invalid.
+    }
+  }
+
+  Future<void> _saveNotifications() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final encoded = jsonEncode(
+        _notifications.map((notification) => notification.toJson()).toList(),
+      );
+      await prefs.setString(_notificationsStorageKey, encoded);
+    } catch (error) {
+      // A storage failure should not interrupt the notifications UI.
+    }
+  }
+
   int get _unreadCount => _notifications.where((n) => n.unread).length;
 
   void _markAllRead() {
@@ -71,6 +124,15 @@ class _NotificationsViewState extends State<NotificationsView> {
         item.type = 'Read';
       }
     });
+    _saveNotifications();
+  }
+
+  void _markAsRead(NotificationData item) {
+    if (!item.unread) return;
+    setState(() {
+      item.unread = false;
+    });
+    _saveNotifications();
   }
 
   @override
@@ -101,7 +163,7 @@ class _NotificationsViewState extends State<NotificationsView> {
                   for (final item in visible) ...[
                     NotificationCard(
                       data: item,
-                      onTap: () => setState(() => item.unread = false),
+                      onTap: () => _markAsRead(item),
                     ),
                     SizedBox(height: 12.h),
                   ],
@@ -111,7 +173,9 @@ class _NotificationsViewState extends State<NotificationsView> {
           ],
         ),
       ),
-      bottomNavigationBar: CustomBottomNavBar(
+      bottomNavigationBar: widget.showBottomNavigationBar
+      // bottomNavigationBar: showBottomNavigationBar
+          ? CustomBottomNavBar(
         currentIndex: _selectedNav,
         onTap: (index) => setState(() => _selectedNav = index),
         items: const [
@@ -121,8 +185,8 @@ class _NotificationsViewState extends State<NotificationsView> {
           BottomNavItem(label: 'Notifications', icon: Icons.notifications_none, iconAsset: 'assets/icons/bell.svg'),
           BottomNavItem(label: 'Profile', icon: Icons.person_outline, iconAsset: 'assets/icons/user-round.svg'),
         ],
-      ),
+      )
+          : null,
     );
   }
 }
-

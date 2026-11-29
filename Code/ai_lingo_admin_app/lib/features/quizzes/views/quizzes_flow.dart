@@ -6,7 +6,9 @@ import 'quizzes_view.dart';
 ///
 /// Every quiz screen opened from the list is pushed inside this tab, so the
 /// app shell's bottom navigation bar stays visible (as in Figma).
-/// The shell should use `QuizzesFlow()` as the Quizzes tab body.
+///
+/// The [QuizzesCubit] is provided at the top of the app (main.dart), so this
+/// widget no longer creates one.
 class QuizzesFlow extends StatelessWidget {
   const QuizzesFlow({super.key});
 

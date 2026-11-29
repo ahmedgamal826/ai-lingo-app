@@ -1,7 +1,9 @@
 import 'package:ai_lingo_user_app/core/theme/app_colors.dart';
+import 'package:ai_lingo_user_app/features/auth/services/auth_services.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_app_bar.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_button.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_card.dart';
+import 'package:ai_lingo_user_app/features/auth/widgets/custom_dialog.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_text.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_text_field.dart';
 import 'package:flutter/material.dart';
@@ -9,16 +11,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import 'reset_email_sent_screen.dart';
 
-/// Learner · Forgot password  (Frame: 390 x 844)
-///   App bar
-///   Screen content: padding horizontal 20, top 20
-///     ├─ Key icon box (56 x 56)
-///     ├─ Title (2 lines)  /  subtitle
-///     ├─ Email field
-///     ├─ Send Reset Link button
-///     ├─ Reassurance card
-///     ├─ Flexible space
-///     └─ Back to Login link
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -38,18 +30,27 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   Future<void> _send() async {
+    if (_loading) return;
     if (!_formKey.currentState!.validate()) return;
+    final email = _emailController.text.trim();
     setState(() => _loading = true);
-    // TODO: call send reset link, then open the next screen only on success.
-    if (mounted) setState(() => _loading = false);
-    if (!mounted) return;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            ResetEmailSentScreen(email: _emailController.text.trim()),
-      ),
-    );
+    try {
+      await AuthService.instance.sendPasswordReset(email);
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => ResetEmailSentScreen(email: email)),
+      );
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      await CustomDialog.showInfo(
+        context,
+        title: 'Something went wrong',
+        message: e.message,
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override

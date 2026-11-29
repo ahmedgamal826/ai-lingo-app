@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:ai_lingo_user_app/core/theme/app_colors.dart';
+import 'package:ai_lingo_user_app/features/auth/models/startup_router.dart';
 import 'package:ai_lingo_user_app/features/auth/views/onboarding/onboarding_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -22,12 +23,13 @@ class _SplashScreenState extends State<SplashScreen> {
     _timer = Timer(_splashDuration, _goNext);
   }
 
-  void _goNext() {
+  Future<void> _goNext() async {
+    final next = await StartupRouter.resolve(); // null = مش مسجّل دخول
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 500),
-        pageBuilder: (_, __, ___) => const OnboardingScreen(),
+        pageBuilder: (_, __, ___) => next ?? const OnboardingScreen(),
         transitionsBuilder: (_, animation, __, child) =>
             FadeTransition(opacity: animation, child: child),
       ),

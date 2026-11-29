@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import '../widgets_core/custom_button.dart';
 import '../widgets_core/custom_card.dart';
 import '../widgets_core/custom_icon_button.dart';
@@ -19,12 +20,14 @@ class WordDetailView extends StatefulWidget {
     this.word = 'Accommodate',
     this.phonetic = '/╔Ö╦êk╔Æm╔Öde╔¬t/',
     this.partOfSpeech = 'Verb',
-    this.meaning = 'To provide someone with a place to stay, or to meet their needs.',
+    this.meaning =
+        'To provide someone with a place to stay, or to meet their needs.',
     this.example = 'ΓÇ£The restaurant can accommodate a group of twelve.ΓÇ¥',
     this.source = 'Saved from Restaurant ┬╖ Nov 9, 2026',
     this.relatedExpressions = const ['Make room for', 'Provide for', 'Host'],
     this.isFavorite = true,
-    this.onWordUpdated, this.onWordDeleted,
+    this.onWordUpdated,
+    this.onWordDeleted,
   });
 
   final String word;
@@ -43,12 +46,51 @@ class WordDetailView extends StatefulWidget {
 }
 
 class _WordDetailViewState extends State<WordDetailView> {
+  final FlutterTts _flutterTts = FlutterTts();
+
+  @override
+  void initState() {
+    super.initState();
+    _configureSpeech();
+  }
+
+  Future<void> _configureSpeech() async {
+    await _flutterTts.setLanguage('en-US');
+    await _flutterTts.setSpeechRate(0.45);
+    await _flutterTts.setPitch(1.0);
+  }
+
+  Future<void> _speakWord() async {
+    await _flutterTts.stop();
+    await _flutterTts.speak(_word);
+  }
+
+  @override
+  void dispose() {
+    _flutterTts.stop();
+    super.dispose();
+  }
+
   late bool _isFavorite = widget.isFavorite;
   late String _word = widget.word;
   late String _phonetic = widget.phonetic;
   late String _partOfSpeech = widget.partOfSpeech;
   late String _meaning = widget.meaning;
   late String _example = widget.example;
+
+  void _toggleFavorite() {
+    setState(() => _isFavorite = !_isFavorite);
+    widget.onWordUpdated?.call(
+      EditedVocabularyWord(
+        word: _word,
+        phonetic: _phonetic,
+        partOfSpeech: _partOfSpeech,
+        meaning: _meaning,
+        example: _example,
+        isFavorite: _isFavorite,
+      ),
+    );
+  }
 
   Future<void> _editWord() async {
     final updated = await Navigator.push<EditedVocabularyWord>(
@@ -127,7 +169,7 @@ class _WordDetailViewState extends State<WordDetailView> {
             icon: _isFavorite ? Icons.star : Icons.star_border,
             color: AppColors.primary,
             size: 23,
-            onPressed: () => setState(() => _isFavorite = !_isFavorite),
+            onPressed: _toggleFavorite,
           ),
           const SizedBox(width: 12),
         ],
@@ -165,7 +207,7 @@ class _WordDetailViewState extends State<WordDetailView> {
                           offset: const Offset(0, -4),
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
-                            onTap: () {},
+                            onTap: _speakWord,
                             child: SizedBox(
                               width: 24,
                               height: 24,
@@ -347,5 +389,4 @@ class _WordDetailViewState extends State<WordDetailView> {
       ),
     );
   }
-
 }
