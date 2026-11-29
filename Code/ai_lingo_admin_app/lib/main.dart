@@ -11,10 +11,8 @@ import 'features/dashboard/services/local_dashboard_service.dart';
 import 'features/profile/admin_profile_feature.dart';
 import 'features/quizzes/services/local_quizzes_service.dart';
 import 'features/quizzes/viewmodels/quizzes_cubit.dart';
-import 'features/shell/views/main_shell_view.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(
