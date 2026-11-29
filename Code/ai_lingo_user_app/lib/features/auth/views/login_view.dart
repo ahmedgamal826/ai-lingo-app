@@ -1,12 +1,14 @@
 import 'package:ai_lingo_user_app/core/theme/app_colors.dart';
 import 'package:ai_lingo_user_app/features/auth/services/auth_services.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_button.dart';
+import 'package:ai_lingo_user_app/features/home/views/main_shell_view.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_dialog.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_text.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_text_field.dart';
 import 'package:ai_lingo_user_app/features/auth/views/en_level_selection.dart';
 import 'package:ai_lingo_user_app/features/auth/views/forget_password_view.dart';
 import 'package:ai_lingo_user_app/features/auth/views/sign_up_view.dart';
+import 'package:ai_lingo_user_app/features/profile/services/profile_storge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -40,10 +42,15 @@ class _LoginScreenState extends State<LoginScreen> {
         password: _passwordController.text,
       );
       if (!mounted) return;
-      // TODO: when Home exists -> level == null ? LevelSelectionScreen : Home
+      // Already picked a level (this device or Firestore)? Go straight in.
+      final hasLevel = await ProfileStorage.hasLevel();
+      if (!mounted) return;
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const LevelSelectionScreen()),
+        MaterialPageRoute(
+          builder: (_) =>
+              hasLevel ? const MainShellView() : const LevelSelectionScreen(),
+        ),
       );
     } on AuthException catch (e) {
       if (!mounted) return;

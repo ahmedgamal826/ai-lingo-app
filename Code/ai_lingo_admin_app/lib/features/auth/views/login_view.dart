@@ -159,14 +159,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         CustomDarkButton(
                           text: 'Login',
                           isLoading: _loading,
-                          onTap: () {
-                            Navigator.pushReplacement(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const MainShellView(),
-                              ),
-                            );
-                          },
+                          onTap: _login, // checks role == admin first
                         ),
                         const SizedBox(height: 18),
                       ],

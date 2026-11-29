@@ -9,11 +9,17 @@ class AppUser {
   /// 'user' (learner app, created by sign up) | 'admin' (created by hand).
   final String role;
 
+  /// English level chosen in "Make it yours", e.g. "Intermediate" / "B1".
+  final String? level;
+  final String? levelCode;
+
   const AppUser({
     required this.uid,
     required this.name,
     required this.email,
     required this.role,
+    this.level,
+    this.levelCode,
   });
 
   bool get isAdmin => role == 'admin';
@@ -25,6 +31,8 @@ class AppUser {
       name: d['name'] ?? '',
       email: d['email'] ?? '',
       role: d['role'] ?? 'user',
+      level: d['level'] as String?,
+      levelCode: d['levelCode'] as String?,
     );
   }
 
@@ -33,5 +41,7 @@ class AppUser {
     'name': name,
     'email': email,
     'role': role,
+    'level': level,
+    'levelCode': levelCode,
   };
 }
