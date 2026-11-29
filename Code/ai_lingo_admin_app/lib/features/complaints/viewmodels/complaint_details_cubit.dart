@@ -2,7 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../models/complaint_models.dart';
 import '../services/complaints_service.dart';
-import '../services/mock_complaints_service.dart';
+import '../services/local_complaints_service.dart';
 import 'complaint_details_state.dart';
 
 /// ViewModel for the Admin Complaint Details & Reply screen.
@@ -11,7 +11,7 @@ class ComplaintDetailsCubit extends Cubit<ComplaintDetailsState> {
     required this.complaintId,
     this.initialComplaint,
     ComplaintsService? service,
-  }) : _service = service ?? MockComplaintsService.instance,
+  }) : _service = service ?? LocalComplaintsService.instance,
        super(ComplaintDetailsState.initial()) {
     _load();
   }

@@ -4,17 +4,20 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_colors.dart';
+import '../models/announcement_models.dart';
 import '../widgets_core/custom_button.dart';
 import '../widgets_core/custom_text.dart';
 
+/// Confirmation shown after the announcement was stored and "sent".
 class AnnouncementSentView extends StatelessWidget {
-  const AnnouncementSentView({super.key, required this.title, required this.message});
+  const AnnouncementSentView({super.key, required this.announcement});
 
-  final String title;
-  final String message;
+  final Announcement announcement;
 
   @override
   Widget build(BuildContext context) {
+    final recipients = Announcement.count(announcement.recipients);
+
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FC),
       body: SafeArea(
@@ -31,7 +34,10 @@ class AnnouncementSentView extends StatelessWidget {
                     AppAssets.icon('circle-check.svg'),
                     width: 18.w,
                     height: 18.w,
-                    colorFilter: const ColorFilter.mode(AppColors.success, BlendMode.srcIn),
+                    colorFilter: const ColorFilter.mode(
+                      AppColors.success,
+                      BlendMode.srcIn,
+                    ),
                   ),
                   SizedBox(width: 10.w),
                   CustomText(
@@ -61,7 +67,10 @@ class AnnouncementSentView extends StatelessWidget {
                         AppAssets.icon('send.svg'),
                         width: 34.w,
                         height: 34.w,
-                        colorFilter: const ColorFilter.mode(AppColors.success, BlendMode.srcIn),
+                        colorFilter: const ColorFilter.mode(
+                          AppColors.success,
+                          BlendMode.srcIn,
+                        ),
                       ),
                     ),
                     SizedBox(height: 18.h),
@@ -74,11 +83,12 @@ class AnnouncementSentView extends StatelessWidget {
                     ),
                     SizedBox(height: 12.h),
                     CustomText(
-                      text: 'ΓÇ£$titleΓÇ¥ has been sent to all \n 1,248 learners.',
+                      text:
+                      '“${announcement.title}” has been sent to all \n $recipients learners.',
                       fontSize: 12.sp,
                       color: AppColors.textSecondary,
                       textAlign: TextAlign.center,
-              ),
+                    ),
                     SizedBox(height: 20.h),
                     Container(
                       width: double.infinity,
@@ -94,7 +104,10 @@ class AnnouncementSentView extends StatelessWidget {
                             AppAssets.icon('circle-check.svg'),
                             width: 15.w,
                             height: 15.w,
-                            colorFilter: const ColorFilter.mode(AppColors.success, BlendMode.srcIn),
+                            colorFilter: const ColorFilter.mode(
+                              AppColors.success,
+                              BlendMode.srcIn,
+                            ),
                           ),
                           SizedBox(width: 9.w),
                           Expanded(
@@ -109,7 +122,8 @@ class AnnouncementSentView extends StatelessWidget {
                                 ),
                                 SizedBox(height: 5.h),
                                 CustomText(
-                                  text: 'Sent Nov 12, 2026 at 9:00 AM. Your announcement is now visible in learner notifications.',
+                                  text:
+                                  'Sent ${Announcement.fullDate(announcement.sentDate)}. Your announcement is now visible in learner notifications.',
                                   fontSize: 11.sp,
                                   color: AppColors.textSecondary,
                                   maxLines: 3,
@@ -131,7 +145,8 @@ class AnnouncementSentView extends StatelessWidget {
                 child: CustomDarkButton(
                   text: 'Back to Dashboard',
                   width: double.infinity,
-                  onTap: () => Navigator.of(context).popUntil((route) => route.isFirst),
+                  onTap: () =>
+                      Navigator.of(context).popUntil((route) => route.isFirst),
                 ),
               ),
             ),
