@@ -1,6 +1,8 @@
 /// Lifecycle of a weekly quiz as shown in the management list.
 enum QuizStatus { scheduled, closed, draft }
 
+int _asInt(Object? value) => value is num ? value.toInt() : 0;
+
 /// One row in "Quiz management".
 class Quiz {
   const Quiz({
@@ -18,6 +20,9 @@ class Quiz {
     this.totalPoints = 0,
     this.submissions = 0,
     this.averageScore = 0,
+    this.completionRate = 0,
+    this.opensAt = 0,
+    this.closesAt = 0,
   });
 
   /// Empty until the quiz is saved (the service assigns the real id).
@@ -45,6 +50,13 @@ class Quiz {
   final int submissions;
   final int averageScore;
 
+  /// Percent of learners who finished the quiz (0-100).
+  final int completionRate;
+
+  /// Milliseconds since epoch. 0 = not scheduled yet.
+  final int opensAt;
+  final int closesAt;
+
   Quiz copyWith({
     String? id,
     String? week,
@@ -60,6 +72,9 @@ class Quiz {
     int? totalPoints,
     int? submissions,
     int? averageScore,
+    int? completionRate,
+    int? opensAt,
+    int? closesAt,
   }) {
     return Quiz(
       id: id ?? this.id,
@@ -76,6 +91,54 @@ class Quiz {
       totalPoints: totalPoints ?? this.totalPoints,
       submissions: submissions ?? this.submissions,
       averageScore: averageScore ?? this.averageScore,
+      completionRate: completionRate ?? this.completionRate,
+      opensAt: opensAt ?? this.opensAt,
+      closesAt: closesAt ?? this.closesAt,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'week': week,
+    'title': title,
+    'status': status.name,
+    'schedule': schedule,
+    'summary': summary,
+    'description': description,
+    'level': level,
+    'durationMinutes': durationMinutes,
+    'attempts': attempts,
+    'questionCount': questionCount,
+    'totalPoints': totalPoints,
+    'submissions': submissions,
+    'averageScore': averageScore,
+    'completionRate': completionRate,
+    'opensAt': opensAt,
+    'closesAt': closesAt,
+  };
+
+  factory Quiz.fromJson(Map<String, dynamic> json) {
+    return Quiz(
+      id: json['id'] as String? ?? '',
+      week: json['week'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      status: QuizStatus.values.firstWhere(
+            (s) => s.name == json['status'],
+        orElse: () => QuizStatus.draft,
+      ),
+      schedule: json['schedule'] as String? ?? 'No schedule set',
+      summary: json['summary'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      level: json['level'] as String? ?? 'B1',
+      durationMinutes: _asInt(json['durationMinutes']),
+      attempts: _asInt(json['attempts']),
+      questionCount: _asInt(json['questionCount']),
+      totalPoints: _asInt(json['totalPoints']),
+      submissions: _asInt(json['submissions']),
+      averageScore: _asInt(json['averageScore']),
+      completionRate: _asInt(json['completionRate']),
+      opensAt: _asInt(json['opensAt']),
+      closesAt: _asInt(json['closesAt']),
     );
   }
 }
@@ -130,6 +193,35 @@ class QuizQuestion {
       correctIndex: correctIndex ?? this.correctIndex,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'number': number,
+    'total': total,
+    'category': category,
+    'points': points,
+    'text': text,
+    'options': options,
+    'correctIndex': correctIndex,
+  };
+
+  factory QuizQuestion.fromJson(Map<String, dynamic> json) {
+    final rawOptions = json['options'];
+    return QuizQuestion(
+      id: json['id'] as String? ?? '',
+      number: _asInt(json['number']),
+      total: _asInt(json['total']),
+      category: json['category'] as String? ?? 'Grammar',
+      points: _asInt(json['points']),
+      text: json['text'] as String? ?? '',
+      options: rawOptions is List
+          ? [for (final o in rawOptions) '$o']
+          : const <String>[],
+      correctIndex: json['correctIndex'] is num
+          ? _asInt(json['correctIndex'])
+          : -1,
+    );
+  }
 }
 
 /// One learner row in "Test Results" (also used by "Adjust Score").
@@ -182,6 +274,30 @@ class QuizLearnerResult {
       submittedOn: submittedOn,
       adjustment: newScore - originalScore,
       reason: newReason,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'email': email,
+    'initials': initials,
+    'score': score,
+    'time': time,
+    'submittedOn': submittedOn,
+    'adjustment': adjustment,
+    'reason': reason,
+  };
+
+  factory QuizLearnerResult.fromJson(Map<String, dynamic> json) {
+    return QuizLearnerResult(
+      name: json['name'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      initials: json['initials'] as String? ?? '',
+      score: _asInt(json['score']),
+      time: json['time'] as String? ?? '',
+      submittedOn: json['submittedOn'] as String? ?? 'Nov 15',
+      adjustment: _asInt(json['adjustment']),
+      reason: json['reason'] as String? ?? '',
     );
   }
 }

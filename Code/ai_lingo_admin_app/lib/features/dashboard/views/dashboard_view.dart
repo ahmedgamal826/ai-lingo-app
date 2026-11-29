@@ -8,12 +8,16 @@ import '../../notifications/views/broadcast_announcement_view.dart';
 import '../../notifications/views/notifications_view.dart';
 import '../../quizzes/models/quiz_models.dart';
 import '../../quizzes/viewmodels/quizzes_cubit.dart';
+import '../../quizzes/viewmodels/quizzes_state.dart';
 import '../../quizzes/views/quiz_form_view.dart';
 // import '../../quizzes/models/quiz_models.dart';
 // import '../../quizzes/views/quiz_form_view.dart';
 // import '../../notifications/views/notifications_view.dart';
 import '../../quizzes/views/quiz_overview_view.dart';
 import '../models/dashboard_models.dart';
+import '../services/local_dashboard_service.dart';
+import '../viewmodels/dashboard_cubit.dart';
+import '../viewmodels/dashboard_state.dart';
 import '../widgets/dashboard_header.dart';
 import '../widgets/dashboard_section_title.dart';
 import '../widgets/dashboard_stat_card.dart';
@@ -22,8 +26,11 @@ import '../widgets/recent_activity_card.dart';
 import '../widgets/welcome_row.dart';
 
 /// Admin dashboard. Works on its own (opened after login) and inside the
-/// app shell. Every action opens its screen itself; the optional callbacks
-/// let the shell override that (for example, to switch tabs instead).
+/// app shell. Its data comes from [DashboardCubit] (SharedPreferences), and
+/// "Total Quizzes" from [QuizzesCubit]. The optional callbacks let the shell
+/// override navigation (for example, to switch tabs).
+///
+/// TODO: when the API is ready, replace `LocalDashboardService()` below.
 class DashboardView extends StatelessWidget {
   const DashboardView({
     super.key,
@@ -43,47 +50,83 @@ class DashboardView extends StatelessWidget {
   // TODO: move to AppColors once the team agrees on a background color.
   static const Color _background = Color(0xFFF8F9FC);
 
-  // Temporary sample data. The Cubit will provide the real values later.
-  static const List<DashboardStat> _stats = [
-    DashboardStat(
-      title: 'Total Users',
-      value: '1,248',
-      iconName: 'users-round',
-      caption: '↑ 48 this week',
-    ),
-    DashboardStat(
-      title: 'Active Users',
-      value: '846',
-      iconName: 'user-round-check',
-      caption: '67.8% engagement',
-    ),
-    DashboardStat(
-      title: 'Total Quizzes',
-      value: '24',
-      iconName: 'clipboard-list',
-    ),
-    DashboardStat(
-      title: 'Pending Complaints',
-      value: '8',
-      iconName: 'messages-square',
-    ),
+  static const List<String> _weekdays = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
   ];
 
-  static const List<DashboardActivity> _activities = [
-    DashboardActivity(
-      title: 'Alex Carter submitted a complaint',
-      subtitle: '#C-1042 · Quiz & scoring · 13h ago',
-      iconName: 'message-square-warning',
-    ),
-    DashboardActivity(
-      title: 'Week 46 test closed',
-      subtitle: '182 submissions · Nov 15, 8:00 PM',
-      iconName: 'clipboard-check',
-    ),
+  static const List<String> _months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
   ];
 
-  void _push(BuildContext context, Widget page) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  // ------------------------------------------------------------- helpers
+
+  static String _greeting(DateTime now) {
+    if (now.hour < 12) return 'Good morning';
+    if (now.hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
+  static String _date(DateTime now) =>
+      '${_weekdays[now.weekday - 1]}, ${_months[now.month - 1]} ${now.day}';
+
+  /// 1248 -> "1,248"
+  static String _number(int value) {
+    final digits = value.toString();
+    final buffer = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
+      buffer.write(digits[i]);
+    }
+    return buffer.toString();
+  }
+
+  static String _ago(int createdAt) {
+    if (createdAt <= 0) return '';
+    final diff = DateTime.now().difference(
+      DateTime.fromMillisecondsSinceEpoch(createdAt),
+    );
+    if (diff.inMinutes < 1) return 'just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
+  }
+
+  /// Adds the "time ago" part to the stored details.
+  static DashboardActivity _display(DashboardActivity activity) {
+    final ago = _ago(activity.createdAt);
+    if (ago.isEmpty) return activity;
+    final text = activity.subtitle.isEmpty
+        ? ago
+        : '${activity.subtitle} · $ago';
+    return activity.withSubtitle(text);
+  }
+
+  // ---------------------------------------------------------- navigation
+
+  /// Opens [page] and refreshes the dashboard when the admin comes back.
+  Future<void> _push(BuildContext context, Widget page) async {
+    final cubit = context.read<DashboardCubit>();
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => page));
+    if (!cubit.isClosed) cubit.load(silent: true);
   }
 
   void _openCreateQuiz(BuildContext context) {
@@ -132,19 +175,17 @@ class DashboardView extends StatelessWidget {
     _push(context, const NotificationsView());
   }
 
-  /// Opens the Quiz overview of "Week 46" (the quiz in the activity row).
-  void _openWeek46(BuildContext context) {
-    final quizzes = context.read<QuizzesCubit>().state.quizzes;
+  void _openQuiz(BuildContext context, String quizId) {
     Quiz? quiz;
-    for (final q in quizzes) {
-      if (q.week == 'Week 46') {
+    for (final q in context.read<QuizzesCubit>().state.quizzes) {
+      if (q.id == quizId) {
         quiz = q;
         break;
       }
     }
     if (quiz == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Quiz not found. Try again in a moment.')),
+        const SnackBar(content: Text('This quiz no longer exists.')),
       );
       return;
     }
@@ -152,13 +193,15 @@ class DashboardView extends StatelessWidget {
   }
 
   void _openActivity(BuildContext context, DashboardActivity activity) {
-    switch (activity.iconName) {
-      case 'message-square-warning':
+    switch (activity.type) {
+      case DashboardActivity.typeComplaint:
         _openComplaints(context);
-      case 'clipboard-check':
-        _openWeek46(context);
+      case DashboardActivity.typeQuiz:
+        _openQuiz(context, activity.targetId);
     }
   }
+
+  // --------------------------------------------------------------- build
 
   Widget _statsRow(DashboardStat a, DashboardStat b) {
     return Row(
@@ -171,86 +214,166 @@ class DashboardView extends StatelessWidget {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    // Scaffold gives the texts a Material ancestor (no yellow underlines)
-    // when the dashboard is opened outside the shell.
-    return Scaffold(
-      backgroundColor: _background,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // White app bar (matches Figma)
-          ColoredBox(
-            color: AppColors.white,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 12.h),
-                child: DashboardHeader(
-                  onBellTap: () => _openNotifications(context),
+  Widget _content(BuildContext context, DashboardData data) {
+    final now = DateTime.now();
+    final quizzesState = context.watch<QuizzesCubit>().state;
+    final totalQuizzes = quizzesState.status == QuizzesStatus.success
+        ? '${quizzesState.quizzes.length}'
+        : '–';
+
+    final stats = [
+      DashboardStat(
+        title: 'Total Users',
+        value: _number(data.totalUsers),
+        iconName: 'users-round',
+        caption: '↑ ${data.newUsersThisWeek} this week',
+      ),
+      DashboardStat(
+        title: 'Active Users',
+        value: _number(data.activeUsers),
+        iconName: 'user-round-check',
+        caption: '${data.engagementPercent.toStringAsFixed(1)}% engagement',
+      ),
+      DashboardStat(
+        title: 'Total Quizzes',
+        value: totalQuizzes,
+        iconName: 'clipboard-list',
+      ),
+      DashboardStat(
+        title: 'Pending Complaints',
+        value: '${data.pendingComplaints}',
+        iconName: 'messages-square',
+      ),
+    ];
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 24.h),
+      children: [
+        WelcomeRow(
+          initials: data.initials,
+          title: '${_greeting(now)}, ${data.firstName}',
+          subtitle: _date(now),
+        ),
+        SizedBox(height: 16.h),
+        _statsRow(stats[0], stats[1]),
+        SizedBox(height: 12.h),
+        _statsRow(stats[2], stats[3]),
+        SizedBox(height: 20.h),
+        const DashboardSectionTitle(title: 'Quick actions'),
+        SizedBox(height: 12.h),
+        Row(
+          children: [
+            Expanded(
+              child: QuickActionTile(
+                iconName: 'plus',
+                label: 'Create quiz',
+                onTap: () => _openCreateQuiz(context),
+              ),
+            ),
+            SizedBox(width: 8.w),
+            Expanded(
+              child: QuickActionTile(
+                iconName: 'megaphone',
+                label: 'Broadcast',
+                onTap: () => _openBroadcast(context),
+              ),
+            ),
+            SizedBox(width: 8.w),
+            Expanded(
+              child: QuickActionTile(
+                iconName: 'inbox',
+                label: 'Complaints',
+                onTap: () => _openComplaints(context),
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: 20.h),
+        DashboardSectionTitle(
+          title: 'Recent activities',
+          actionLabel: 'See all',
+          onActionTap: () => _openNotifications(context),
+        ),
+        SizedBox(height: 12.h),
+        if (data.activities.isEmpty)
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 24.h),
+            child: Center(
+              child: Text(
+                'No recent activity yet.',
+                style: TextStyle(
+                  fontSize: 12.sp,
+                  color: AppColors.textSecondary,
                 ),
               ),
             ),
+          )
+        else
+          RecentActivityCard(
+            activities: [for (final a in data.activities) _display(a)],
+            onTap: (activity) => _openActivity(context, activity),
           ),
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 24.h),
-              children: [
-                const WelcomeRow(
-                  initials: 'JM',
-                  title: 'Good morning, Jamie',
-                  subtitle: 'Monday, November 16',
-                ),
-                SizedBox(height: 16.h),
-                _statsRow(_stats[0], _stats[1]),
-                SizedBox(height: 12.h),
-                _statsRow(_stats[2], _stats[3]),
-                SizedBox(height: 20.h),
-                const DashboardSectionTitle(title: 'Quick actions'),
-                SizedBox(height: 12.h),
-                Row(
-                  children: [
-                    Expanded(
-                      child: QuickActionTile(
-                        iconName: 'plus',
-                        label: 'Create quiz',
-                        onTap: () => _openCreateQuiz(context),
-                      ),
-                    ),
-                    SizedBox(width: 8.w),
-                    Expanded(
-                      child: QuickActionTile(
-                        iconName: 'megaphone',
-                        label: 'Broadcast',
-                        onTap: () => _openBroadcast(context),
-                      ),
-                    ),
-                    SizedBox(width: 8.w),
-                    Expanded(
-                      child: QuickActionTile(
-                        iconName: 'inbox',
-                        label: 'Complaints',
-                        onTap: () => _openComplaints(context),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 20.h),
-                DashboardSectionTitle(
-                  title: 'Recent activities',
-                  actionLabel: 'See all',
-                  onActionTap: () => _openNotifications(context),
-                ),
-                SizedBox(height: 12.h),
-                RecentActivityCard(
-                  activities: _activities,
-                  onTap: (activity) => _openActivity(context, activity),
-                ),
-              ],
+      ],
+    );
+  }
+
+  Widget _body(BuildContext context, DashboardState state) {
+    final data = state.data;
+    if (data != null) return _content(context, data);
+
+    if (state.status == DashboardStatus.failure) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              state.errorMessage ?? 'Something went wrong.',
+              style: TextStyle(fontSize: 12.sp, color: AppColors.textSecondary),
             ),
+            TextButton(
+              onPressed: () => context.read<DashboardCubit>().load(),
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      );
+    }
+    return const Center(child: CircularProgressIndicator());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider<DashboardCubit>(
+      create: (_) => DashboardCubit(LocalDashboardService())..load(),
+      // Scaffold gives the texts a Material ancestor (no yellow underlines)
+      // when the dashboard is opened outside the shell.
+      child: Builder(
+        builder: (context) => Scaffold(
+          backgroundColor: _background,
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // White app bar (matches Figma)
+              ColoredBox(
+                color: AppColors.white,
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 12.h),
+                    child: DashboardHeader(
+                      onBellTap: () => _openNotifications(context),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: BlocBuilder<DashboardCubit, DashboardState>(
+                  builder: _body,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

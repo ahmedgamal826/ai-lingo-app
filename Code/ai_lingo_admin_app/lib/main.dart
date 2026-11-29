@@ -7,17 +7,27 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'core/constants/app_strings.dart';
+import 'features/dashboard/services/local_dashboard_service.dart';
 import 'features/profile/admin_profile_feature.dart';
-import 'features/quizzes/services/mock_quizzes_service.dart';
+import 'features/quizzes/services/local_quizzes_service.dart';
 import 'features/quizzes/viewmodels/quizzes_cubit.dart';
+import 'features/shell/views/main_shell_view.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(
+    // The QuizzesCubit lives above MaterialApp so every screen (dashboard,
+    // quizzes tab, create quiz...) can read it. Its data is stored locally
+    // with SharedPreferences, and important actions are logged to the
+    // dashboard's "Recent activities".
+    // TODO: replace the local services with the API ones later.
     BlocProvider<QuizzesCubit>(
-      create: (_) => QuizzesCubit(MockQuizzesService())..load(),
+      create: (_) => QuizzesCubit(
+        LocalQuizzesService(),
+        activityLog: LocalDashboardService(),
+      )..load(),
       child: const AdminProfileFeatureProvider(child: MyApp()),
     ),
   );
