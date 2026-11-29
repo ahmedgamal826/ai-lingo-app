@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1029011165297",
+    "project_id": "ai-lingo-app",
+    "storage_bucket": "ai-lingo-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1029011165297:android:45962777384a2a0f098bd0",
+        "android_client_info": {
+          "package_name": "com.ailingo.ai_lingo_admin_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA1iNQ0ykJI_FjJMDtWcg7ldqRW2rsO2EY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1029011165297:android:87f3c36f3b6a29ab098bd0",
+        "android_client_info": {
+          "package_name": "com.example.ai_lingo_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA1iNQ0ykJI_FjJMDtWcg7ldqRW2rsO2EY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_tts/flutter_tts.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import '../widgets_core/custom_button.dart';
 import '../widgets_core/custom_card.dart';
 import '../widgets_core/custom_icon_button.dart';
@@ -20,12 +20,14 @@ class WordDetailView extends StatefulWidget {
     this.word = 'Accommodate',
     this.phonetic = '/╔Ö╦êk╔Æm╔Öde╔¬t/',
     this.partOfSpeech = 'Verb',
-    this.meaning = 'To provide someone with a place to stay, or to meet their needs.',
+    this.meaning =
+        'To provide someone with a place to stay, or to meet their needs.',
     this.example = 'ΓÇ£The restaurant can accommodate a group of twelve.ΓÇ¥',
     this.source = 'Saved from Restaurant ┬╖ Nov 9, 2026',
     this.relatedExpressions = const ['Make room for', 'Provide for', 'Host'],
     this.isFavorite = true,
-    this.onWordUpdated, this.onWordDeleted,
+    this.onWordUpdated,
+    this.onWordDeleted,
   });
 
   final String word;
@@ -387,5 +389,4 @@ class _WordDetailViewState extends State<WordDetailView> {
       ),
     );
   }
-
 }

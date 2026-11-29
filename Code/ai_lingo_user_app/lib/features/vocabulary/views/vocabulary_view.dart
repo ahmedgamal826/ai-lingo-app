@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_colors.dart';
@@ -97,11 +97,13 @@ class _VocabularyViewState extends State<VocabularyView> {
       setState(() {
         _words
           ..clear()
-          ..addAll(decoded.map(
-            (item) => _VocabularyWord.fromJson(
-              Map<String, dynamic>.from(item as Map),
+          ..addAll(
+            decoded.map(
+              (item) => _VocabularyWord.fromJson(
+                Map<String, dynamic>.from(item as Map),
+              ),
             ),
-          ));
+          );
       });
     } catch (_) {
       // Keep the existing starter words if stored data is invalid.
@@ -121,7 +123,8 @@ class _VocabularyViewState extends State<VocabularyView> {
     final query = _searchController.text.trim().toLowerCase();
     return _words.where((word) {
       final matchesFilter = _selectedFilter == 0 || word.favorite;
-      final matchesSearch = query.isEmpty ||
+      final matchesSearch =
+          query.isEmpty ||
           word.word.toLowerCase().contains(query) ||
           word.meaning.toLowerCase().contains(query);
       return matchesFilter && matchesSearch;
@@ -142,9 +145,7 @@ class _VocabularyViewState extends State<VocabularyView> {
   Future<void> _openAddWordPage() async {
     final result = await Navigator.push<AddedVocabularyWord>(
       context,
-      MaterialPageRoute(
-        builder: (_) => const AddWordView(),
-      ),
+      MaterialPageRoute(builder: (_) => const AddWordView()),
     );
 
     if (result == null || !mounted) return;
@@ -168,8 +169,6 @@ class _VocabularyViewState extends State<VocabularyView> {
     });
     await _saveWords();
   }
-
-
 
   void _showAddWordDialog() {
     final wordController = TextEditingController();
@@ -314,9 +313,7 @@ class _VocabularyViewState extends State<VocabularyView> {
             builder: (context, constraints) {
               return SingleChildScrollView(
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: constraints.maxHeight,
-                  ),
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(14, 13, 14, 12),
                     child: Column(
@@ -326,9 +323,18 @@ class _VocabularyViewState extends State<VocabularyView> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            VocabularySearchField(controller: _searchController, onChanged: (_) => setState(() {})),
+                            VocabularySearchField(
+                              controller: _searchController,
+                              onChanged: (_) => setState(() {}),
+                            ),
                             const SizedBox(height: 11),
-                            VocabularyFilterTabs(selectedFilter: _selectedFilter, allWordsCount: _allWordsCount, favoriteCount: _favoriteCount, onChanged: (index) => setState(() => _selectedFilter = index)),
+                            VocabularyFilterTabs(
+                              selectedFilter: _selectedFilter,
+                              allWordsCount: _allWordsCount,
+                              favoriteCount: _favoriteCount,
+                              onChanged: (index) =>
+                                  setState(() => _selectedFilter = index),
+                            ),
                             const SizedBox(height: 11),
                             Row(
                               children: [
@@ -359,7 +365,19 @@ class _VocabularyViewState extends State<VocabularyView> {
                         ),
                         Container(height: 16),
                         ..._visibleWords.map(
-                          (word) => VocabularyWordCard(word: word.word, phonetic: word.phonetic, meaning: word.meaning, example: word.example, isFavorite: word.favorite, onTap: () => _openWordDetail(word), onFavoriteTap: () { setState(() => word.favorite = !word.favorite); _saveWords(); }, onSpeakerTap: () => _speakWord(word.word)),
+                          (word) => VocabularyWordCard(
+                            word: word.word,
+                            phonetic: word.phonetic,
+                            meaning: word.meaning,
+                            example: word.example,
+                            isFavorite: word.favorite,
+                            onTap: () => _openWordDetail(word),
+                            onFavoriteTap: () {
+                              setState(() => word.favorite = !word.favorite);
+                              _saveWords();
+                            },
+                            onSpeakerTap: () => _speakWord(word.word),
+                          ),
                         ),
                         if (_visibleWords.isEmpty)
                           const Padding(
@@ -382,40 +400,42 @@ class _VocabularyViewState extends State<VocabularyView> {
             },
           ),
         ),
-        bottomNavigationBar: (widget.showBottomNav ? CustomBottomNavBar(
-          currentIndex: 2,
-          onTap: (index) {
-            if (index == 3) {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const ProgressView()),
-              );
-            }
-          },
-          items: [
-            const BottomNavItem(label: 'Home', icon: Icons.home_outlined),
-            BottomNavItem(
-              label: 'Practice',
-              icon: Icons.forum_outlined,
-              iconAsset: AppAssets.icon('messages-square.svg'),
-            ),
-            BottomNavItem(
-              label: 'Vocabulary',
-              icon: Icons.menu_book_outlined,
-              iconAsset: AppAssets.icon('book-open.svg'),
-            ),
-            BottomNavItem(
-              label: 'Progress',
-              icon: Icons.bar_chart,
-              iconAsset: AppAssets.icon('Progress.svg'),
-            ),
-            BottomNavItem(
-              label: 'Profile',
-              icon: Icons.person_outline,
-              iconAsset: AppAssets.icon('user-round.svg'),
-            ),
-          ],
-        ) : null),
+        bottomNavigationBar: (widget.showBottomNav
+            ? CustomBottomNavBar(
+                currentIndex: 2,
+                onTap: (index) {
+                  if (index == 3) {
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (_) => const ProgressView()),
+                    );
+                  }
+                },
+                items: [
+                  const BottomNavItem(label: 'Home', icon: Icons.home_outlined),
+                  BottomNavItem(
+                    label: 'Practice',
+                    icon: Icons.forum_outlined,
+                    iconAsset: AppAssets.icon('messages-square.svg'),
+                  ),
+                  BottomNavItem(
+                    label: 'Vocabulary',
+                    icon: Icons.menu_book_outlined,
+                    iconAsset: AppAssets.icon('book-open.svg'),
+                  ),
+                  BottomNavItem(
+                    label: 'Progress',
+                    icon: Icons.bar_chart,
+                    iconAsset: AppAssets.icon('Progress.svg'),
+                  ),
+                  BottomNavItem(
+                    label: 'Profile',
+                    icon: Icons.person_outline,
+                    iconAsset: AppAssets.icon('user-round.svg'),
+                  ),
+                ],
+              )
+            : null),
       ),
     );
   }
@@ -473,8 +493,6 @@ class _VocabularyViewState extends State<VocabularyView> {
       ),
     );
   }
-
-
 }
 
 class _VocabularyWord {
@@ -493,12 +511,12 @@ class _VocabularyWord {
   bool favorite;
 
   Map<String, dynamic> toJson() => {
-        'word': word,
-        'phonetic': phonetic,
-        'meaning': meaning,
-        'example': example,
-        'favorite': favorite,
-      };
+    'word': word,
+    'phonetic': phonetic,
+    'meaning': meaning,
+    'example': example,
+    'favorite': favorite,
+  };
 
   factory _VocabularyWord.fromJson(Map<String, dynamic> json) {
     return _VocabularyWord(
