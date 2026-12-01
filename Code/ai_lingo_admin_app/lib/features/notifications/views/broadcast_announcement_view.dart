@@ -4,8 +4,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../dashboard/services/local_dashboard_service.dart';
-import '../models/announcement_models.dart';
 import '../widgets_core/custom_button.dart';
 import '../widgets_core/custom_card.dart';
 import '../widgets_core/custom_drop_down_menu.dart';
@@ -25,25 +23,6 @@ class _BroadcastAnnouncementViewState extends State<BroadcastAnnouncementView> {
   final _messageController = TextEditingController();
   String _category = 'Announcement';
   String _priority = 'Important';
-
-  /// Number of learners, read from the dashboard's "Total Users".
-  int? _recipients;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadRecipients();
-  }
-
-  Future<void> _loadRecipients() async {
-    try {
-      final data = await LocalDashboardService().load();
-      if (!mounted) return;
-      setState(() => _recipients = data.totalUsers);
-    } catch (_) {
-      // The count stays empty; the admin can try again from the button.
-    }
-  }
 
   @override
   void dispose() {
@@ -84,11 +63,6 @@ class _BroadcastAnnouncementViewState extends State<BroadcastAnnouncementView> {
 
   @override
   Widget build(BuildContext context) {
-    final recipients = _recipients;
-    final recipientsText = recipients == null
-        ? 'All learners'
-        : 'All learners · ${Announcement.count(recipients)} recipients';
-
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FC),
       body: SafeArea(
@@ -226,7 +200,7 @@ class _BroadcastAnnouncementViewState extends State<BroadcastAnnouncementView> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 CustomText(
-                                  text: recipientsText,
+                                  text: 'All learners',
                                   fontSize: 10.5.sp,
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.textPrimary,
@@ -234,7 +208,7 @@ class _BroadcastAnnouncementViewState extends State<BroadcastAnnouncementView> {
                                 SizedBox(height: 4.h),
                                 CustomText(
                                   text:
-                                  'This announcement will appear in every learner’s notifications.',
+                                  'This announcement will be published for all learners in the app.',
                                   fontSize: 9.sp,
                                   color: AppColors.textSecondary,
                                   maxLines: 2,
@@ -277,13 +251,6 @@ class _BroadcastAnnouncementViewState extends State<BroadcastAnnouncementView> {
       _toast('Write the announcement message.');
       return;
     }
-    final recipients = _recipients;
-    if (recipients == null) {
-      _toast('Loading the recipients. Please try again.');
-      _loadRecipients();
-      return;
-    }
-
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => PreviewAnnouncementView(
@@ -291,7 +258,6 @@ class _BroadcastAnnouncementViewState extends State<BroadcastAnnouncementView> {
           message: message,
           category: _category,
           priority: _priority,
-          recipients: recipients,
         ),
       ),
     );

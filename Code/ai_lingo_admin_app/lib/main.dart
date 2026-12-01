@@ -1,3 +1,4 @@
+
 import 'package:ai_lingo_admin_app/core/theme/app_colors.dart';
 import 'package:ai_lingo_admin_app/features/auth/views/login_view.dart';
 import 'package:ai_lingo_admin_app/firebase_options.dart';
@@ -11,22 +12,35 @@ import 'features/dashboard/services/local_dashboard_service.dart';
 import 'features/profile/admin_profile_feature.dart';
 import 'features/quizzes/services/local_quizzes_service.dart';
 import 'features/quizzes/viewmodels/quizzes_cubit.dart';
+import 'features/notifications/services/firestore_announcements_service.dart';
+import 'features/notifications/viewmodels/announcements_cubit.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
   runApp(
-    // The QuizzesCubit lives above MaterialApp so every screen (dashboard,
-    // quizzes tab, create quiz...) can read it. Its data is stored locally
-    // with SharedPreferences, and important actions are logged to the
-    // dashboard's "Recent activities".
-    // TODO: replace the local services with the API ones later.
-    BlocProvider<QuizzesCubit>(
-      create: (_) => QuizzesCubit(
-        LocalQuizzesService(),
-        activityLog: LocalDashboardService(),
-      )..load(),
-      child: const AdminProfileFeatureProvider(child: MyApp()),
+    MultiBlocProvider(
+      providers: [
+        BlocProvider<QuizzesCubit>(
+          create: (_) => QuizzesCubit(
+            LocalQuizzesService(),
+            activityLog: LocalDashboardService(),
+          )..load(),
+        ),
+
+        BlocProvider<AnnouncementsCubit>(
+          create: (_) => AnnouncementsCubit(
+            FirestoreAnnouncementsService(),
+          ),
+        ),
+      ],
+      child: const AdminProfileFeatureProvider(
+        child: MyApp(),
+      ),
     ),
   );
 }
@@ -60,7 +74,9 @@ class MyApp extends StatelessWidget {
             ),
           ),
           home: child,
-          routes: {...adminProfileRoutes()},
+          routes: {
+            ...adminProfileRoutes(),
+          },
         );
       },
       child: const LoginScreen(),

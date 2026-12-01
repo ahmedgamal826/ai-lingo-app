@@ -23,7 +23,7 @@ class AdminAuthService {
   static final AdminAuthService instance = AdminAuthService._();
 
   /// The ONLY account allowed into the dashboard.
-  static const String adminEmail = 'so@gmail.com';
+  static const String adminEmail = 'newadmin@gmail.com';
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _db = FirebaseFirestore.instance;

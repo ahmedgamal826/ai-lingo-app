@@ -4,20 +4,24 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../models/complaint_models.dart';
 import '../services/complaints_service.dart';
-import '../services/local_complaints_service.dart';
+import '../services/firestore_complaints_service.dart';
 import 'complaints_state.dart';
 
 /// ViewModel for the Admin Complaints screen.
 class ComplaintsCubit extends Cubit<ComplaintsState> {
   ComplaintsCubit({ComplaintsService? service})
-      : _service = service ?? LocalComplaintsService.instance,
+      : _service = service ?? FirestoreComplaintsService(),
       super(ComplaintsState.initial()) {
     _bootstrap();
+    if (_service is FirestoreComplaintsService) {
+      _changesSubscription = (_service as FirestoreComplaintsService).watchChanges().listen((_) { refresh(); });
+    }
   }
 
   final ComplaintsService _service;
   Timer? _searchDebounce;
   int _requestId = 0;
+  StreamSubscription<void>? _changesSubscription;
 
   Future<void> _bootstrap() async {
     emit(state.copyWith(status: ComplaintsStatus.loading, clearError: true));
@@ -172,6 +176,7 @@ class ComplaintsCubit extends Cubit<ComplaintsState> {
   @override
   Future<void> close() {
     _searchDebounce?.cancel();
+    _changesSubscription?.cancel();
     return super.close();
   }
 }

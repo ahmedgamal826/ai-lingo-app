@@ -20,11 +20,7 @@ class LegalLinks {
 class SettingsView extends StatelessWidget {
   const SettingsView({super.key});
 
-  Future<void> _openPdf(
-    BuildContext context,
-    String url,
-    String label,
-  ) async {
+  Future<void> _openPdf(BuildContext context, String url, String label) async {
     if (url.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -41,25 +37,18 @@ class SettingsView extends StatelessWidget {
     if (uri == null ||
         !uri.hasScheme ||
         !(uri.scheme == 'https' || uri.scheme == 'http')) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('$label link is invalid.'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$label link is invalid.')));
       return;
     }
 
-    final opened = await launchUrl(
-      uri,
-      mode: LaunchMode.externalApplication,
-    );
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
 
     if (!opened && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not open $label PDF.'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not open $label PDF.')));
     }
   }
 
@@ -67,9 +56,7 @@ class SettingsView extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -99,10 +86,7 @@ class SettingsView extends StatelessWidget {
             const SizedBox(height: 4),
             const Text(
               'Version 1.0.0',
-              style: TextStyle(
-                fontSize: 10,
-                color: AppColors.textSecondary,
-              ),
+              style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 12),
             const Text(
@@ -150,18 +134,14 @@ class SettingsView extends StatelessWidget {
                         p.notificationsEnabled,
                         c.toggleNotifications,
                       ),
-                      const Divider(
-                        color: AppColors.indicatorInactive,
-                      ),
+                      const Divider(color: AppColors.indicatorInactive),
                       _switch(
                         'Weekly test updates',
                         'Stay updated with your weekly progress.',
                         p.weeklyReportEnabled,
                         c.toggleWeeklyReport,
                       ),
-                      const Divider(
-                        color: AppColors.indicatorInactive,
-                      ),
+                      const Divider(color: AppColors.indicatorInactive),
                       _switch(
                         'Announcements',
                         'Receive important announcements.',
@@ -253,7 +233,7 @@ class SettingsView extends StatelessWidget {
             child: Switch(
               value: value,
               onChanged: onChanged,
-              activeColor: AppColors.primary,
+              activeThumbColor: AppColors.primary,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
           ),

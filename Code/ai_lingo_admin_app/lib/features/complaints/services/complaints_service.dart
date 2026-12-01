@@ -9,4 +9,6 @@ abstract class ComplaintsService {
   Future<ComplaintItem> fetchComplaintById(String id);
 
   Future<ComplaintItem> submitReply(ComplaintReplyRequest request);
+
+  Future<void> updateStatus(String complaintId, ComplaintStatus status);
 }

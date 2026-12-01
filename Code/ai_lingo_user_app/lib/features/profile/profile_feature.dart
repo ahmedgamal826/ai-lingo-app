@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'viewmodels/learner_profile_cubit.dart';
+import 'viewmodels/user_complaints_cubit.dart';
 import 'views/learner_profile_view.dart';
 import 'views/edit_profile_view.dart';
 import 'views/learning_preferences_view.dart';
@@ -18,8 +19,11 @@ class ProfileFeatureProvider extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => BlocProvider(
-    create: (_) => LearnerProfileCubit(),
+  Widget build(BuildContext context) => MultiBlocProvider(
+    providers: [
+      BlocProvider(create: (_) => LearnerProfileCubit()),
+      BlocProvider(create: (_) => UserComplaintsCubit()),
+    ],
     child: child,
   );
 }

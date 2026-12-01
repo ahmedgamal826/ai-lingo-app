@@ -8,7 +8,7 @@ import '../models/announcement_models.dart';
 import '../widgets_core/custom_button.dart';
 import '../widgets_core/custom_text.dart';
 
-/// Confirmation shown after the announcement was stored and "sent".
+/// Confirmation shown after the announcement was published to Firestore.
 class AnnouncementSentView extends StatelessWidget {
   const AnnouncementSentView({super.key, required this.announcement});
 
@@ -16,8 +16,6 @@ class AnnouncementSentView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final recipients = Announcement.count(announcement.recipients);
-
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FC),
       body: SafeArea(
@@ -41,7 +39,7 @@ class AnnouncementSentView extends StatelessWidget {
                   ),
                   SizedBox(width: 10.w),
                   CustomText(
-                    text: 'Announcement sent',
+                    text: 'Announcement published',
                     fontSize: 16.sp,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
@@ -84,7 +82,7 @@ class AnnouncementSentView extends StatelessWidget {
                     SizedBox(height: 12.h),
                     CustomText(
                       text:
-                      '“${announcement.title}” has been sent to all \n $recipients learners.',
+                      '“${announcement.title}” has been saved in Firestore for all learners.',
                       fontSize: 12.sp,
                       color: AppColors.textSecondary,
                       textAlign: TextAlign.center,
@@ -123,7 +121,7 @@ class AnnouncementSentView extends StatelessWidget {
                                 SizedBox(height: 5.h),
                                 CustomText(
                                   text:
-                                  'Sent ${Announcement.fullDate(announcement.sentDate)}. Your announcement is now visible in learner notifications.',
+                                  'Published ${Announcement.fullDate(announcement.sentDate)}. The learner app must read the announcements collection to display it.',
                                   fontSize: 11.sp,
                                   color: AppColors.textSecondary,
                                   maxLines: 3,

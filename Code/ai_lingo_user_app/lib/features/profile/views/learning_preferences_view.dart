@@ -75,7 +75,7 @@ class LearningPreferencesView extends StatelessWidget {
                       Text('Daily practice reminder', style: TextStyle(fontSize: AppFontSizes.font10, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
                       Text('Get a friendly reminder to keep your learning streak.', style: TextStyle(fontSize: AppFontSizes.font9, color: AppColors.textSecondary)),
                     ])),
-                    Transform.scale(scale: .78, child: Switch(value: p.dailyReminderEnabled, onChanged: cubit.toggleDailyReminder, activeColor: AppColors.primary, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap)),
+                    Transform.scale(scale: .78, child: Switch(value: p.dailyReminderEnabled, onChanged: cubit.toggleDailyReminder, activeThumbColor: AppColors.primary, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap)),
                   ]),
                   if (p.dailyReminderEnabled) ...[
                     const Divider(height: 16, color: AppColors.indicatorInactive),
