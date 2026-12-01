@@ -166,8 +166,9 @@ class _QuizFormViewState extends State<QuizFormView> {
       }
       await cubit.updateQuiz(form);
       return form;
-    } catch (_) {
-      if (mounted) _toast('Could not save the quiz. Please try again.');
+    } catch (e) {
+      debugPrint('SAVE QUIZ ERROR: $e');
+      if (mounted) _toast('Could not save the quiz: $e');
       return null;
     }
   }
