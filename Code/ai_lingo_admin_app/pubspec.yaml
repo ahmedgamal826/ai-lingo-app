@@ -35,6 +35,8 @@ dependencies:
   flutter_svg:
   flutter_screenutil: ^5.9.3
   shared_preferences: ^2.5.6
+  cloud_firestore: ^7.2.0
+  firebase_auth: ^7.1.0
 
 dev_dependencies:
   # The "flutter_lints" package below contains a set of recommended lints to
