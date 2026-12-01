@@ -1,9 +1,7 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../services/vocabulary_service.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_colors.dart';
@@ -62,7 +60,6 @@ class _VocabularyViewState extends State<VocabularyView> {
     ),
   ];
 
-  static const String _storageKey = 'saved_vocabulary_words_v1';
 
   @override
   void initState() {
@@ -83,40 +80,41 @@ class _VocabularyViewState extends State<VocabularyView> {
   }
 
   Future<void> _loadWords() async {
-    final preferences = await SharedPreferences.getInstance();
-    final storedWords = preferences.getString(_storageKey);
-
-    if (!mounted) return;
-    if (storedWords == null) {
-      await _saveWords();
-      return;
-    }
-
     try {
-      final decoded = jsonDecode(storedWords) as List<dynamic>;
+      final storedWords = await VocabularyService.instance.getWords();
+      if (!mounted) return;
       setState(() {
         _words
           ..clear()
-          ..addAll(
-            decoded.map(
-              (item) => _VocabularyWord.fromJson(
-                Map<String, dynamic>.from(item as Map),
-              ),
-            ),
-          );
+          ..addAll(storedWords.map(_VocabularyWord.fromMap));
       });
-    } catch (_) {
-      // Keep the existing starter words if stored data is invalid.
-      await _saveWords();
+    } catch (error) {
+      debugPrint('Loading vocabulary from Firestore failed: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not load vocabulary. Please check your connection.')),
+        );
+      }
     }
   }
 
-  Future<void> _saveWords() async {
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.setString(
-      _storageKey,
-      jsonEncode(_words.map((word) => word.toJson()).toList()),
-    );
+  Future<void> _saveWordToFirestore(_VocabularyWord word) async {
+    final data = word.toMap();
+    try {
+      if (word.id == null) {
+        word.id = await VocabularyService.instance.addWord(data);
+      } else {
+        await VocabularyService.instance.updateWord(word.id!, data);
+      }
+    } catch (error) {
+      debugPrint('Saving vocabulary word failed: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save this word. Please try again.')),
+        );
+        await _loadWords();
+      }
+    }
   }
 
   List<_VocabularyWord> get _visibleWords {
@@ -150,24 +148,31 @@ class _VocabularyViewState extends State<VocabularyView> {
 
     if (result == null || !mounted) return;
 
-    setState(() {
-      _words.insert(
-        0,
-        _VocabularyWord(
-          word: result.word,
-          phonetic: result.phonetic.isEmpty
-              ? result.partOfSpeech.toLowerCase()
-              : '${result.phonetic} ┬╖ ${result.partOfSpeech.toLowerCase()}',
-          meaning: result.meaning,
-          example: result.example,
-          favorite: result.isFavorite,
-        ),
-      );
-
-      _selectedFilter = 0;
-      _searchController.clear();
-    });
-    await _saveWords();
+    final newWord = _VocabularyWord(
+      word: result.word,
+      phonetic: result.phonetic.isEmpty
+          ? result.partOfSpeech.toLowerCase()
+          : '${result.phonetic} ┬╖ ${result.partOfSpeech.toLowerCase()}',
+      meaning: result.meaning,
+      example: result.example,
+      favorite: result.isFavorite,
+    );
+    try {
+      newWord.id = await VocabularyService.instance.addWord(newWord.toMap());
+      if (!mounted) return;
+      setState(() {
+        _words.insert(0, newWord);
+        _selectedFilter = 0;
+        _searchController.clear();
+      });
+    } catch (error) {
+      debugPrint('Adding vocabulary word failed: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save this word. Please try again.')),
+        );
+      }
+    }
   }
 
   void _showAddWordDialog() {
@@ -198,25 +203,33 @@ class _VocabularyViewState extends State<VocabularyView> {
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               final newWord = wordController.text.trim();
               final meaning = meaningController.text.trim();
               if (newWord.isEmpty || meaning.isEmpty) return;
-              setState(() {
-                _words.insert(
-                  0,
-                  _VocabularyWord(
-                    word: newWord,
-                    phonetic: '┬╖ new word',
-                    meaning: meaning,
-                    example: 'Tap to add an example sentence.',
-                  ),
-                );
-                _selectedFilter = 0;
-                _searchController.clear();
-              });
-              _saveWords();
-              Navigator.pop(dialogContext);
+              final item = _VocabularyWord(
+                word: newWord,
+                phonetic: '┬╖ new word',
+                meaning: meaning,
+                example: 'Tap to add an example sentence.',
+              );
+              try {
+                item.id = await VocabularyService.instance.addWord(item.toMap());
+                if (!mounted) return;
+                setState(() {
+                  _words.insert(0, item);
+                  _selectedFilter = 0;
+                  _searchController.clear();
+                });
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+              } catch (error) {
+                debugPrint('Adding vocabulary word failed: $error');
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Could not save this word. Please try again.')),
+                  );
+                }
+              }
             },
             child: const Text('Add'),
           ),
@@ -374,7 +387,9 @@ class _VocabularyViewState extends State<VocabularyView> {
                             onTap: () => _openWordDetail(word),
                             onFavoriteTap: () {
                               setState(() => word.favorite = !word.favorite);
-                              _saveWords();
+                              _saveWordToFirestore(word).then((_) {
+                                // Keep the visible state consistent if the write fails.
+                              });
                             },
                             onSpeakerTap: () => _speakWord(word.word),
                           ),
@@ -481,13 +496,25 @@ class _VocabularyViewState extends State<VocabularyView> {
               word.example = updated.example;
               word.favorite = updated.isFavorite;
             });
-            _saveWords();
+            _saveWordToFirestore(word);
           },
-          onWordDeleted: () {
+          onWordDeleted: () async {
             setState(() {
               _words.remove(word);
             });
-            _saveWords();
+            if (word.id != null) {
+              try {
+                await VocabularyService.instance.deleteWord(word.id!);
+              } catch (error) {
+                debugPrint('Deleting vocabulary word failed: $error');
+                if (mounted) {
+                  setState(() => _words.insert(0, word));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Could not delete this word. Please try again.')),
+                  );
+                }
+              }
+            }
           },
         ),
       ),
@@ -497,6 +524,7 @@ class _VocabularyViewState extends State<VocabularyView> {
 
 class _VocabularyWord {
   _VocabularyWord({
+    this.id,
     required this.word,
     required this.phonetic,
     required this.meaning,
@@ -504,13 +532,14 @@ class _VocabularyWord {
     this.favorite = false,
   });
 
+  String? id;
   String word;
   String phonetic;
   String meaning;
   String example;
   bool favorite;
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toMap() => {
     'word': word,
     'phonetic': phonetic,
     'meaning': meaning,
@@ -518,13 +547,14 @@ class _VocabularyWord {
     'favorite': favorite,
   };
 
-  factory _VocabularyWord.fromJson(Map<String, dynamic> json) {
+  factory _VocabularyWord.fromMap(Map<String, dynamic> data) {
     return _VocabularyWord(
-      word: json['word'] as String? ?? '',
-      phonetic: json['phonetic'] as String? ?? '',
-      meaning: json['meaning'] as String? ?? '',
-      example: json['example'] as String? ?? '',
-      favorite: json['favorite'] as bool? ?? false,
+      id: data['id'] as String?,
+      word: data['word'] as String? ?? '',
+      phonetic: data['phonetic'] as String? ?? '',
+      meaning: data['meaning'] as String? ?? '',
+      example: data['example'] as String? ?? '',
+      favorite: data['favorite'] as bool? ?? false,
     );
   }
 }
