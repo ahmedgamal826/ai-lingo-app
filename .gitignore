@@ -8,3 +8,14 @@
 build/
 .flutter-plugins
 .flutter-plugins-dependencies
+Updated upstream
+
+# Ignore Android folder
+/android/
+
+# Generated Flutter files
+**/generated_plugins.cmake
+**/GeneratedPluginRegistrant.swift
+Code/ai_lingo_admin_app/lib/seed_quizzes.dart
+Code/ai_lingo_admin_app/lib/test_shell.dart
+ Stashed changes

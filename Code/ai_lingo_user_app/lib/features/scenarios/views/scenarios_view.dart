@@ -13,6 +13,7 @@ import '../../home/views/main_shell_view.dart';
 import '../models/quiz_result_models.dart';
 import '../models/scenario_models.dart';
 import '../models/weekly_test_models.dart';
+import '../services/firestore_weekly_test_service.dart';
 import '../viewmodels/scenarios_cubit.dart';
 import '../viewmodels/scenarios_state.dart';
 import '../widgets/scenario_grid_card.dart';
@@ -22,7 +23,7 @@ import 'ai_conversation_view.dart';
 import 'weekly_quiz_results_view.dart';
 import 'weekly_quiz_view.dart';
 
-/// Practice Scenarios / Weekly Test screen — UI only.
+/// Practice Scenarios / Weekly Test screen.
 class ScenariosView extends StatelessWidget {
   const ScenariosView({super.key, this.showBottomNav = true});
 
@@ -50,15 +51,33 @@ class _ScenariosViewBody extends StatelessWidget {
 
   Future<void> _openQuiz(BuildContext context) async {
     final cubit = context.read<ScenariosCubit>();
+    final messenger = ScaffoldMessenger.of(context);
     if (!cubit.beginWeeklyTestSession()) return;
     try {
+      final service = FirestoreWeeklyTestService.instance;
+      final config = service.sessionConfig;
+      if (config == null || config.questions.isEmpty) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('This test has no questions yet.')),
+        );
+        return;
+      }
       final result = await Navigator.of(context).push<QuizAttemptResult>(
         MaterialPageRoute<QuizAttemptResult>(
-          builder: (_) => const WeeklyQuizView(),
+          builder: (_) =>
+              WeeklyQuizView(config: config, userName: service.learnerName),
         ),
       );
       if (result != null) {
-        cubit.saveAttemptResult(result);
+        try {
+          await cubit.saveAttemptResult(result);
+        } catch (_) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text('Could not save your answers. Please try again.'),
+            ),
+          );
+        }
       }
     } finally {
       cubit.clearWeeklyTestStartLock();
@@ -83,6 +102,52 @@ class _ScenariosViewBody extends StatelessWidget {
       );
     } finally {
       cubit.clearWeeklyResultsOpenLock();
+    }
+  }
+
+  Widget _weeklyContent(BuildContext context, ScenariosState state) {
+    switch (state.weeklyLoad) {
+      case WeeklyLoadStatus.loading:
+        return const Center(child: CircularProgressIndicator());
+      case WeeklyLoadStatus.empty:
+        return Center(
+          child: CustomText(
+            'No weekly test has been published yet.',
+            style: AppTextStyles.caption,
+            textAlign: TextAlign.center,
+          ),
+        );
+      case WeeklyLoadStatus.error:
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CustomText(
+                'Could not load the weekly test.',
+                style: AppTextStyles.caption,
+                textAlign: TextAlign.center,
+              ),
+              TextButton(
+                onPressed: () =>
+                    context.read<ScenariosCubit>().loadWeeklyTest(),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        );
+      case WeeklyLoadStatus.ready:
+        return WeeklyTestPanel(
+          info: state.weeklyTest,
+          status: state.weeklyTestStatus,
+          countdown: state.weeklyCountdownRemaining,
+          onPrimaryAction: () {
+            if (state.weeklyTestStatus == WeeklyTestStatus.closed) {
+              _openResults(context);
+              return;
+            }
+            _openQuiz(context);
+          },
+        );
     }
   }
 
@@ -128,35 +193,23 @@ class _ScenariosViewBody extends StatelessWidget {
                 Expanded(
                   child: state.isScenariosTab
                       ? _ScenariosTabContent(state: state)
-                      : WeeklyTestPanel(
-                          info: state.weeklyTest,
-                          status: state.weeklyTestStatus,
-                          countdown: state.weeklyCountdownRemaining,
-                          onPrimaryAction: () {
-                            if (state.weeklyTestStatus ==
-                                WeeklyTestStatus.closed) {
-                              _openResults(context);
-                              return;
-                            }
-                            _openQuiz(context);
-                          },
-                        ),
+                      : _weeklyContent(context, state),
                 ),
               ],
             ),
           ),
           bottomNavigationBar: showBottomNav
               ? CustomBottomNavBar(
-                  currentIndex: state.selectedNavIndex,
-                  items: MainShellView.navItems,
-                  onTap: (index) {
-                    if (index == 0 && Navigator.of(context).canPop()) {
-                      Navigator.of(context).pop();
-                      return;
-                    }
-                    context.read<ScenariosCubit>().selectNav(index);
-                  },
-                )
+            currentIndex: state.selectedNavIndex,
+            items: MainShellView.navItems,
+            onTap: (index) {
+              if (index == 0 && Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+                return;
+              }
+              context.read<ScenariosCubit>().selectNav(index);
+            },
+          )
               : null,
         );
       },
