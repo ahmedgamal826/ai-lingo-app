@@ -22,7 +22,7 @@ class LegalLinks {
       'https://drive.google.com/file/d/1vgesJ0Q0U4aCh9lPKXPLQK9_Ehn7eyRV/view?usp=sharing';
 }
 
-class SettingsView extends StatefulWidget {
+class SettingsView extends StatelessWidget {
   const SettingsView({super.key});
 
   Future<void> _openPdf(BuildContext context, String url, String label) async {
