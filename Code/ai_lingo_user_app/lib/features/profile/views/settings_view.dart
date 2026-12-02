@@ -1,44 +1,295 @@
+import 'package:ai_lingo_user_app/core/theme/app_colors.dart';
+import 'package:ai_lingo_user_app/features/auth/widgets/custom_app_bar.dart';
+import 'package:ai_lingo_user_app/features/auth/widgets/custom_card.dart';
+import 'package:ai_lingo_user_app/features/auth/widgets/custom_text.dart';
+import 'package:ai_lingo_user_app/features/profile/services/settings_storage.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import '../viewmodels/learner_profile_cubit.dart';
-import '../viewmodels/learner_profile_state.dart';
-import '../widgets/profile_components.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
-class SettingsView extends StatelessWidget {
+class SettingsView extends StatefulWidget {
   const SettingsView({super.key});
-  @override
-  Widget build(BuildContext context) => BlocBuilder<LearnerProfileCubit, LearnerProfileState>(
-    builder: (context, s) {
-      final c = context.read<LearnerProfileCubit>(); final p = s.profile;
-      return ProfilePage(title: 'Settings', child: ProfileBody(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const SectionTitle('Notifications'), const SizedBox(height: 8),
-        ProfileCard(child: Column(children: [
-          _switch('Practice reminders', 'Get reminders to keep your streak.', p.notificationsEnabled, c.toggleNotifications),
-          const Divider(color: ProfileColors.line),
-          _switch('Weekly test updates', 'Stay updated with your weekly progress.', p.weeklyReportEnabled, c.toggleWeeklyReport),
-          const Divider(color: ProfileColors.line),
-          _switch('Announcements', 'Receive important announcements.', p.emailUpdatesEnabled, c.toggleEmailUpdates),
-        ])),
-        const SizedBox(height: 24), const SectionTitle('General'), const SizedBox(height: 8),
-        ProfileCard(child: Column(children: [
-          MenuTile(assetIcon: 'globe', title: 'App Language', subtitle: p.language, onTap: () => Navigator.pushNamed(context, '/profile/preferences')),
-          MenuTile(assetIcon: 'shield-check', title: 'Privacy & Security', onTap: () {}),
-          MenuTile(assetIcon: 'file-text', title: 'Terms of Service', onTap: () {}),
-          MenuTile(assetIcon: 'info', title: 'About App', onTap: () {}),
-        ])),
-      ])));
-    },
-  );
 
-  static Widget _switch(String title, String subtitle, bool value, ValueChanged<bool> onChanged) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(children: [
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: ProfileColors.ink)),
-        const SizedBox(height: 3),
-        Text(subtitle, style: const TextStyle(fontSize: 9, color: ProfileColors.muted)),
-      ])),
-      Transform.scale(scale: .78, child: Switch(value: value, onChanged: onChanged, activeColor: ProfileColors.primary, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap)),
-    ]),
+  @override
+  State<SettingsView> createState() => _SettingsViewState();
+}
+
+class _SettingsViewState extends State<SettingsView> {
+  AppSettings _settings = const AppSettings();
+
+  @override
+  void initState() {
+    super.initState();
+    SettingsStorage.load().then((s) {
+      if (mounted) setState(() => _settings = s);
+    });
+  }
+
+  /// Updates the switch right away, then saves to Firestore.
+  /// If saving fails the switch goes back and the user is told.
+  Future<void> _change(AppSettings next) async {
+    final previous = _settings;
+    setState(() => _settings = next);
+    try {
+      await SettingsStorage.save(next);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _settings = previous);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save. Check your connection.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.primaryLight,
+      body: Column(
+        children: [
+          const AuthAppBar(title: 'Settings'),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const CustomText(
+                    text: 'Notifications',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    maxLines: 1,
+                  ),
+                  const SizedBox(height: 12),
+                  _Card(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      children: [
+                        _SwitchRow(
+                          title: 'Practice reminders',
+                          subtitle: 'Stay on top of what matters',
+                          value: _settings.practiceReminders,
+                          onChanged: (v) =>
+                              _change(_settings.copyWith(practiceReminders: v)),
+                        ),
+                        const SizedBox(height: 16),
+                        _SwitchRow(
+                          title: 'Weekly test updates',
+                          subtitle: 'Useful updates, right on time',
+                          value: _settings.weeklyUpdates,
+                          onChanged: (v) =>
+                              _change(_settings.copyWith(weeklyUpdates: v)),
+                        ),
+                        const SizedBox(height: 16),
+                        _SwitchRow(
+                          title: 'Announcements',
+                          subtitle: 'Important news from AI-Lingo',
+                          value: _settings.announcements,
+                          onChanged: (v) =>
+                              _change(_settings.copyWith(announcements: v)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  const CustomText(
+                    text: 'General',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    maxLines: 1,
+                  ),
+                  const SizedBox(height: 12),
+                  _Card(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Column(
+                      children: [
+                        _LinkRow(
+                          icon: 'assets/icons/language.svg',
+                          title: 'App language',
+                          badge: 'English',
+                          onTap: () {}, // TODO
+                        ),
+                        const _Line(),
+                        _LinkRow(
+                          icon: 'assets/icons/shield-check.svg',
+                          title: 'Privacy & security',
+                          onTap: () {}, // TODO
+                        ),
+                        const _Line(),
+                        _LinkRow(
+                          icon: 'assets/icons/file-text.svg',
+                          title: 'Terms of Service',
+                          onTap: () {}, // TODO
+                        ),
+                        const _Line(),
+                        _LinkRow(
+                          icon: 'assets/icons/info.svg',
+                          title: 'About AI-Lingo',
+                          badge: 'v1.0.0',
+                          onTap: () {}, // TODO
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 48),
+                  const Center(
+                    child: CustomText(
+                      text:
+                          'Built for better conversations.\nYour preferences are saved automatically.',
+                      fontSize: 10,
+                      color: AppColors.textSecondary,
+                      textAlign: TextAlign.center,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.child, required this.padding});
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: CustomCard(
+      backgroundColor: AppColors.white,
+      elevation: 0,
+      borderRadius: BorderRadius.circular(18),
+      padding: padding,
+      child: child,
+    ),
   );
+}
+
+class _Line extends StatelessWidget {
+  const _Line();
+  @override
+  Widget build(BuildContext context) => const Divider(
+    height: 1,
+    thickness: 1,
+    color: AppColors.indicatorInactive,
+  );
+}
+
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CustomText(
+                text: title,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                maxLines: 1,
+              ),
+              const SizedBox(height: 4),
+              CustomText(
+                text: subtitle,
+                fontSize: 10,
+                color: AppColors.textSecondary,
+                maxLines: 1,
+              ),
+            ],
+          ),
+        ),
+        Switch(
+          value: value,
+          onChanged: onChanged,
+          activeThumbColor: AppColors.white,
+          activeTrackColor: AppColors.primary,
+          inactiveThumbColor: AppColors.white,
+          inactiveTrackColor: AppColors.indicatorInactive,
+          trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+        ),
+      ],
+    );
+  }
+}
+
+class _LinkRow extends StatelessWidget {
+  const _LinkRow({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.badge,
+  });
+
+  final String icon;
+  final String title;
+  final String? badge;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: SvgPicture.asset(
+                icon,
+                width: 16,
+                height: 16,
+                colorFilter: const ColorFilter.mode(
+                  AppColors.primary,
+                  BlendMode.srcIn,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: CustomText(
+                text: title,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                maxLines: 1,
+              ),
+            ),
+            if (badge != null) ...[
+              CustomStatusBadge(label: badge!, tone: CustomTone.info),
+              const SizedBox(width: 8),
+            ],
+            const Icon(
+              Icons.chevron_right,
+              size: 18,
+              color: AppColors.textSecondary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

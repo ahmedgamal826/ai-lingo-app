@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_strings.dart';
-import '../../profile/views/learner_profile_view.dart';
+import '../../profile/views/profile_view.dart';
 import '../../progress/views/progress_view.dart';
 import '../../vocabulary/views/vocabulary_view.dart';
 import '../../scenarios/views/scenarios_view.dart';
@@ -63,7 +63,7 @@ class _MainShellViewState extends State<MainShellView> {
     const ScenariosView(showBottomNav: false),
     const VocabularyView(showBottomNav: false),
     const ProgressView(showBottomNav: false),
-    const LearnerProfileView(showBottomNav: false),
+    const ProfileView(),
   ];
 
   void _selectTab(int index) {
