@@ -5,6 +5,98 @@ import 'package:ai_lingo_admin_app/features/auth/widgets/custom_text.dart';
 import 'package:ai_lingo_admin_app/features/profile/services/admin_settings_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+/// Google Drive PDFs opened in the browser / Drive app.
+class LegalLinks {
+  static const String privacySecurity =
+      'https://drive.google.com/file/d/1uH1yZxxpKFew27hiSlz5Sc3_Akg3OEtO/view?usp=sharing';
+  static const String termsOfService =
+      'https://drive.google.com/file/d/1vgesJ0Q0U4aCh9lPKXPLQK9_Ehn7eyRV/view?usp=sharing';
+}
+
+void _showAbout(BuildContext context) {
+  showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      backgroundColor: AppColors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 54,
+            height: 54,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.primaryLight,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: SvgPicture.asset(
+              'assets/icons/info.svg',
+              width: 25,
+              height: 25,
+              colorFilter: const ColorFilter.mode(
+                AppColors.primary,
+                BlendMode.srcIn,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          const CustomText(
+            text: 'AI Lingo',
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            maxLines: 1,
+          ),
+          const SizedBox(height: 4),
+          const CustomText(
+            text: 'Version 1.0.0',
+            fontSize: 10,
+            color: AppColors.textSecondary,
+            maxLines: 1,
+          ),
+          const SizedBox(height: 12),
+          const CustomText(
+            text:
+                'AI Lingo helps learners build language skills through guided practice and personalized learning. Practice vocabulary, improve your skills, and track your learning progress.',
+            fontSize: 11,
+            color: AppColors.textSecondary,
+            textAlign: TextAlign.center,
+            height: 1.5,
+            maxLines: 8,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const CustomText(
+            text: 'Close',
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.primary,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<void> _openPdf(BuildContext context, String url, String label) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final uri = Uri.tryParse(url.trim());
+  if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http')) {
+    messenger.showSnackBar(SnackBar(content: Text('$label link is invalid.')));
+    return;
+  }
+  final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  if (!opened) {
+    messenger.showSnackBar(
+      SnackBar(content: Text('Could not open $label PDF.')),
+    );
+  }
+}
 
 class AdminSettingsView extends StatefulWidget {
   const AdminSettingsView({super.key});
@@ -102,29 +194,30 @@ class _AdminSettingsViewState extends State<AdminSettingsView> {
                     child: Column(
                       children: [
                         _LinkRow(
-                          icon: 'assets/icons/language.svg',
-                          title: 'App language',
-                          badge: 'English',
-                          onTap: () {}, // TODO
-                        ),
-                        const _Line(),
-                        _LinkRow(
                           icon: 'assets/icons/shield-check.svg',
                           title: 'Privacy & security',
-                          onTap: () {}, // TODO
+                          onTap: () => _openPdf(
+                            context,
+                            LegalLinks.privacySecurity,
+                            'Privacy & security',
+                          ),
                         ),
                         const _Line(),
                         _LinkRow(
                           icon: 'assets/icons/file-text.svg',
                           title: 'Terms of Service',
-                          onTap: () {}, // TODO
+                          onTap: () => _openPdf(
+                            context,
+                            LegalLinks.termsOfService,
+                            'Terms of Service',
+                          ),
                         ),
                         const _Line(),
                         _LinkRow(
                           icon: 'assets/icons/info.svg',
                           title: 'About AI-Lingo',
                           badge: 'v1.0.0',
-                          onTap: () {}, // TODO
+                          onTap: () => _showAbout(context),
                         ),
                       ],
                     ),
