@@ -1,4 +1,3 @@
-
 import 'package:ai_lingo_admin_app/core/theme/app_colors.dart';
 import 'package:ai_lingo_admin_app/features/auth/views/login_view.dart';
 import 'package:ai_lingo_admin_app/firebase_options.dart';
@@ -10,7 +9,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'core/constants/app_strings.dart';
 import 'features/dashboard/services/local_dashboard_service.dart';
 import 'features/profile/admin_profile_feature.dart';
-import 'features/quizzes/services/local_quizzes_service.dart';
+import 'features/quizzes/services/firestore_quizzes_service.dart';
 import 'features/quizzes/viewmodels/quizzes_cubit.dart';
 import 'features/notifications/services/firestore_announcements_service.dart';
 import 'features/notifications/viewmodels/announcements_cubit.dart';
@@ -25,13 +24,14 @@ Future<void> main() async {
   runApp(
     MultiBlocProvider(
       providers: [
+        // load() is NOT called here: Firestore rules need a signed-in admin,
+        // so it runs after a successful login.
         BlocProvider<QuizzesCubit>(
           create: (_) => QuizzesCubit(
-            LocalQuizzesService(),
+            FirestoreQuizzesService(),
             activityLog: LocalDashboardService(),
-          )..load(),
+          ),
         ),
-
         BlocProvider<AnnouncementsCubit>(
           create: (_) => AnnouncementsCubit(
             FirestoreAnnouncementsService(),

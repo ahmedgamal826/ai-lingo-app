@@ -15,7 +15,7 @@ import '../../quizzes/views/quiz_form_view.dart';
 // import '../../notifications/views/notifications_view.dart';
 import '../../quizzes/views/quiz_overview_view.dart';
 import '../models/dashboard_models.dart';
-import '../services/local_dashboard_service.dart';
+import '../services/firestore_dashboard_service.dart';
 import '../viewmodels/dashboard_cubit.dart';
 import '../viewmodels/dashboard_state.dart';
 import '../widgets/dashboard_header.dart';
@@ -344,7 +344,7 @@ class DashboardView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider<DashboardCubit>(
-      create: (_) => DashboardCubit(LocalDashboardService())..load(),
+      create: (_) => DashboardCubit(FirestoreDashboardService())..load(),
       // Scaffold gives the texts a Material ancestor (no yellow underlines)
       // when the dashboard is opened outside the shell.
       child: Builder(
