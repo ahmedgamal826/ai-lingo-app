@@ -8,5 +8,6 @@ abstract class ConversationEvaluationService {
     required ScenarioConversationProfile profile,
     required String levelLabel,
     required List<ConversationMessage> messages,
+    String? levelCode,
   });
 }

@@ -1,0 +1,15 @@
+enum MeetingNewPeopleIntent {
+  greeting,
+  introduction,
+  nameShare,
+  interests,
+  hobbies,
+  education,
+  work,
+  places,
+  socialActivities,
+  opinions,
+  gratitude,
+  clarification,
+  unknown,
+}

@@ -4,6 +4,7 @@ import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../vocabulary/views/vocabulary_view.dart';
+import '../services/learner_progress_service.dart';
 import '../widgets_core/custom_bottom_nav_bar.dart';
 import '../widgets/progress_streak_card.dart';
 import '../widgets/weekly_activity_card.dart';
@@ -77,24 +78,30 @@ class _ProgressViewState extends State<ProgressView> {
                 const SizedBox(height: 12),
                 const WeeklyActivityCard(),
                 const SizedBox(height: 12),
-                Row(
-                  children: const [
-                    Expanded(
-                      child: ProgressStatCard(
-                        iconAsset: 'chat_bubbles.svg',
-                        value: '24',
-                        label: 'Conversations completed',
-                      ),
-                    ),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: ProgressStatCard(
-                        iconAsset: 'book-open.svg',
-                        value: '128',
-                        label: 'Words learned',
-                      ),
-                    ),
-                  ],
+                AnimatedBuilder(
+                  animation: LearnerProgressService.instance,
+                  builder: (context, _) {
+                    final progress = LearnerProgressService.instance;
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: ProgressStatCard(
+                            iconAsset: 'chat_bubbles.svg',
+                            value: '${progress.conversationsCompleted}',
+                            label: 'Conversations completed',
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ProgressStatCard(
+                            iconAsset: 'book-open.svg',
+                            value: '${progress.wordsSaved}',
+                            label: 'Words learned',
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 12),
                 const ConversationScoreCard(),

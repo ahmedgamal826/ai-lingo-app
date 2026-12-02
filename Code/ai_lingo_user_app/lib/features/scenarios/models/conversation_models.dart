@@ -2,7 +2,26 @@ import 'scenario_models.dart';
 
 enum MessageSender { ai, user }
 
-enum ConversationStatus { ready, active, evaluating, evaluated, error }
+enum ConversationStatus {
+  ready,
+  restoring,
+  active,
+  evaluating,
+  evaluated,
+  error,
+}
+
+/// How a practice conversation screen should start.
+enum PracticeLaunchMode {
+  /// Resume latest in-progress session for the scenario, else create new.
+  autoResumeOrNew,
+
+  /// Restore a specific sessionId. If completed, fork a linked continuation.
+  continueSession,
+
+  /// Always create a brand-new attempt (Try Again).
+  freshAttempt,
+}
 
 enum PartnerAvailability { demo, online, offline }
 
@@ -12,6 +31,7 @@ class ConversationMessage {
     required this.sender,
     required this.text,
     required this.createdAt,
+    this.source,
   });
 
   final String id;
@@ -19,8 +39,27 @@ class ConversationMessage {
   final String text;
   final DateTime createdAt;
 
+  /// For AI messages: `gemini` or `mock`. Null for user messages.
+  final String? source;
+
   bool get isAi => sender == MessageSender.ai;
   bool get isUser => sender == MessageSender.user;
+
+  ConversationMessage copyWith({
+    String? id,
+    MessageSender? sender,
+    String? text,
+    DateTime? createdAt,
+    String? source,
+  }) {
+    return ConversationMessage(
+      id: id ?? this.id,
+      sender: sender ?? this.sender,
+      text: text ?? this.text,
+      createdAt: createdAt ?? this.createdAt,
+      source: source ?? this.source,
+    );
+  }
 }
 
 class ScenarioConversationProfile {
@@ -56,25 +95,60 @@ class ScenarioConversationProfile {
       '${categoryLabel.toUpperCase()} · ${levelLabel.toUpperCase()}';
 }
 
+/// Finding category for evaluation feedback cards.
+enum EvaluationFindingKind { grammar, spelling, vocabulary, style }
+
+/// How complete an evaluation result is across independent categories.
+enum EvaluationStatus {
+  /// No category had enough evidence to score.
+  insufficientData,
+
+  /// At least one category scored; others may still be unavailable.
+  partial,
+
+  /// Grammar, Vocabulary, and Conversation were all scored.
+  evaluated,
+}
+
 class GrammarCorrection {
   const GrammarCorrection({
     required this.badgeLabel,
     required this.originalText,
     required this.correctedText,
     required this.explanation,
+    this.kind = EvaluationFindingKind.grammar,
+    this.ruleId,
+    this.sourceMessageId,
   });
 
   final String badgeLabel;
   final String originalText;
   final String correctedText;
   final String explanation;
+  final EvaluationFindingKind kind;
+
+  /// Stable id used for deduplication (e.g. `style:politeness_i_want`).
+  final String? ruleId;
+
+  /// Id of the user message this finding was taken from.
+  final String? sourceMessageId;
+
+  bool get isGrammarError =>
+      kind == EvaluationFindingKind.grammar ||
+      kind == EvaluationFindingKind.spelling;
+  bool get isStyleSuggestion => kind == EvaluationFindingKind.style;
+  bool get isSpellingError => kind == EvaluationFindingKind.spelling;
 }
 
 class CategoryScore {
-  const CategoryScore({required this.label, required this.score});
+  const CategoryScore({required this.label, this.score});
 
   final String label;
-  final int score;
+
+  /// Null means the category could not be scored from available evidence.
+  final int? score;
+
+  bool get isAvailable => score != null;
 }
 
 class ConversationEvaluation {
@@ -89,9 +163,14 @@ class ConversationEvaluation {
     required this.scenario,
     required this.levelLabel,
     required this.categoryLabel,
+    this.levelCode,
+    this.hasSufficientEvidence = true,
+    this.status = EvaluationStatus.evaluated,
+    this.strengthsSummary,
   });
 
-  final int overallScore;
+  /// Null when evidence is insufficient for a numeric overall score.
+  final int? overallScore;
   final String overallSummary;
   final List<CategoryScore> categoryScores;
   final List<GrammarCorrection> corrections;
@@ -101,9 +180,34 @@ class ConversationEvaluation {
   final ScenarioItem scenario;
   final String levelLabel;
   final String categoryLabel;
+  final String? levelCode;
+
+  /// True when at least one category could be scored (partial or complete).
+  final bool hasSufficientEvidence;
+
+  final EvaluationStatus status;
+
+  /// Shown when there are no correction cards but strengths were observed.
+  final String? strengthsSummary;
 
   String get evaluationSubtitle =>
       '${categoryLabel.toUpperCase()} · ${levelLabel.toUpperCase()}';
+
+  bool get isPartial => status == EvaluationStatus.partial;
+  bool get isComplete => status == EvaluationStatus.evaluated;
+  bool get isInsufficient => status == EvaluationStatus.insufficientData;
+
+  int get availableCategoryCount =>
+      categoryScores.where((c) => c.isAvailable).length;
+
+  int? scoreFor(String label) {
+    for (final score in categoryScores) {
+      if (score.label.toLowerCase() == label.toLowerCase()) {
+        return score.score;
+      }
+    }
+    return null;
+  }
 }
 
 class ConversationSession {

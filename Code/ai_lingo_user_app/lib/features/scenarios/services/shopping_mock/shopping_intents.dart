@@ -1,0 +1,15 @@
+enum ShoppingIntent {
+  greeting,
+  productInquiry,
+  sizeRequest,
+  colorRequest,
+  priceInquiry,
+  comparison,
+  discountInquiry,
+  paymentInquiry,
+  returnExchange,
+  preference,
+  gratitude,
+  clarification,
+  unknown,
+}

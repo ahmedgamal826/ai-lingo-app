@@ -8,6 +8,7 @@ abstract class ConversationAiService {
   Future<ConversationMessage> createOpeningMessage({
     required ScenarioItem scenario,
     required ScenarioConversationProfile profile,
+    String? levelLabel,
   });
 
   Future<ConversationMessage> generateReply({
@@ -15,5 +16,6 @@ abstract class ConversationAiService {
     required ScenarioConversationProfile profile,
     required List<ConversationMessage> history,
     required String userMessage,
+    String? levelLabel,
   });
 }

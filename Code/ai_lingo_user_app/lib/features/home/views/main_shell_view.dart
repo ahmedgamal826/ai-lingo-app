@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_strings.dart';
+import '../../profile/viewmodels/learner_profile_cubit.dart';
+import '../../profile/viewmodels/learner_profile_state.dart';
 import '../../profile/views/learner_profile_view.dart';
 import '../../progress/views/progress_view.dart';
 import '../../vocabulary/views/vocabulary_view.dart';
 import '../../scenarios/views/scenarios_view.dart';
 import '../core/widgets/custom_bottom_nav_bar.dart';
+import '../viewmodels/home_cubit.dart';
 
 import 'home_view.dart';
 
@@ -55,33 +59,62 @@ class MainShellView extends StatefulWidget {
 
 class _MainShellViewState extends State<MainShellView> {
   int _selectedIndex = 0;
+  late final HomeCubit _homeCubit;
 
-  /// Same widget instances every rebuild so Flutter skips child rebuilds
-  /// when [identical] matches in [Element.updateChild].
-  late final List<Widget> _pages = [
-    const HomeView(showBottomNav: false),
-    const ScenariosView(showBottomNav: false),
-    const VocabularyView(showBottomNav: false),
-    const ProgressView(showBottomNav: false),
-    const LearnerProfileView(showBottomNav: false),
-  ];
+  late final List<Widget> _pages;
+
+  @override
+  void initState() {
+    super.initState();
+    final profile = context.read<LearnerProfileCubit>().state.profile;
+    _homeCubit = HomeCubit(profile: profile);
+    _pages = [
+      HomeView(showBottomNav: false, cubit: _homeCubit),
+      const ScenariosView(showBottomNav: false),
+      const VocabularyView(showBottomNav: false),
+      const ProgressView(showBottomNav: false),
+      const LearnerProfileView(showBottomNav: false),
+    ];
+  }
+
+  @override
+  void dispose() {
+    _homeCubit.close();
+    super.dispose();
+  }
 
   void _selectTab(int index) {
     if (index == _selectedIndex) return;
     if (index < 0 || index >= _pages.length) return;
     setState(() => _selectedIndex = index);
+    if (index == 0) {
+      _homeCubit.syncProfile(
+        context.read<LearnerProfileCubit>().state.profile,
+      );
+      _homeCubit.refreshHomeData();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return MainShellController(
-      selectTab: _selectTab,
-      child: Scaffold(
-        body: IndexedStack(index: _selectedIndex, children: _pages),
-        bottomNavigationBar: CustomBottomNavBar(
-          currentIndex: _selectedIndex,
-          items: MainShellView.navItems,
-          onTap: _selectTab,
+    return BlocListener<LearnerProfileCubit, LearnerProfileState>(
+      listenWhen: (previous, current) =>
+          previous.profile.dailyGoal != current.profile.dailyGoal ||
+          previous.profile.fullName != current.profile.fullName ||
+          previous.profile.level != current.profile.level ||
+          previous.profile.avatarInitials != current.profile.avatarInitials,
+      listener: (context, state) {
+        _homeCubit.syncProfile(state.profile);
+      },
+      child: MainShellController(
+        selectTab: _selectTab,
+        child: Scaffold(
+          body: IndexedStack(index: _selectedIndex, children: _pages),
+          bottomNavigationBar: CustomBottomNavBar(
+            currentIndex: _selectedIndex,
+            items: MainShellView.navItems,
+            onTap: _selectTab,
+          ),
         ),
       ),
     );

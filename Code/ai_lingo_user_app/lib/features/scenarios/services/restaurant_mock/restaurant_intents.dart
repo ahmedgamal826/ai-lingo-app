@@ -1,0 +1,21 @@
+/// Local Restaurant intents for the scenario-aware mock partner.
+enum RestaurantIntent {
+  greeting,
+  reservationRequest,
+  reservationPartySize,
+  reservationDate,
+  reservationTime,
+  menuInquiry,
+  foodRecommendation,
+  ingredientInquiry,
+  dietaryRestriction,
+  allergyInquiry,
+  drinkInquiry,
+  takeawayRequest,
+  deliveryInquiry,
+  paymentInquiry,
+  complaint,
+  gratitude,
+  clarification,
+  unknown,
+}

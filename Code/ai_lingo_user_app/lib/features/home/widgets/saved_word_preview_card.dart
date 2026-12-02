@@ -15,10 +15,14 @@ class SavedWordPreviewCard extends StatelessWidget {
     super.key,
     required this.preview,
     this.onPlayTap,
+    this.onCardTap,
+    this.isSpeaking = false,
   });
 
   final SavedWordPreview preview;
   final VoidCallback? onPlayTap;
+  final VoidCallback? onCardTap;
+  final bool isSpeaking;
 
   @override
   Widget build(BuildContext context) {
@@ -32,53 +36,70 @@ class SavedWordPreviewCard extends StatelessWidget {
       backgroundColor: AppColors.white,
       borderRadius: BorderRadius.circular(radius),
       padding: EdgeInsets.all(padding),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SvgPicture.asset(
-            AppAssets.bookmark,
-            width: bookmarkSize,
-            height: bookmarkSize,
-          ),
-          SizedBox(width: homeScale(context, AppDimensions.spaceMd)),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CustomText(
-                  preview.word,
-                  style: AppTextStyles.wordTitle.copyWith(
-                    fontSize: homeScale(
-                      context,
-                      AppTextStyles.wordTitle.fontSize!,
-                    ),
-                  ),
-                  maxLines: 1,
-                ),
-                SizedBox(height: homeScale(context, 2)),
-                CustomText(
-                  preview.definition,
-                  style: AppTextStyles.caption.copyWith(
-                    fontSize: homeScale(
-                      context,
-                      AppTextStyles.caption.fontSize!,
-                    ),
-                  ),
-                  maxLines: 2,
-                ),
-              ],
+      child: InkWell(
+        onTap: preview.isEmpty ? null : onCardTap,
+        borderRadius: BorderRadius.circular(radius),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SvgPicture.asset(
+              AppAssets.bookmark,
+              width: bookmarkSize,
+              height: bookmarkSize,
+              colorFilter: preview.isEmpty
+                  ? const ColorFilter.mode(
+                      AppColors.textSecondary,
+                      BlendMode.srcIn,
+                    )
+                  : null,
             ),
-          ),
-          SizedBox(width: homeScale(context, AppDimensions.spaceSm)),
-          GestureDetector(
-            onTap: onPlayTap,
-            child: SvgPicture.asset(
-              AppAssets.volume2,
-              width: volumeSize,
-              height: volumeSize,
+            SizedBox(width: homeScale(context, AppDimensions.spaceMd)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CustomText(
+                    preview.word,
+                    style: AppTextStyles.wordTitle.copyWith(
+                      fontSize: homeScale(
+                        context,
+                        AppTextStyles.wordTitle.fontSize!,
+                      ),
+                    ),
+                    maxLines: 1,
+                  ),
+                  SizedBox(height: homeScale(context, 2)),
+                  CustomText(
+                    preview.definition,
+                    style: AppTextStyles.caption.copyWith(
+                      fontSize: homeScale(
+                        context,
+                        AppTextStyles.caption.fontSize!,
+                      ),
+                    ),
+                    maxLines: 2,
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            SizedBox(width: homeScale(context, AppDimensions.spaceSm)),
+            if (!preview.isEmpty)
+              GestureDetector(
+                onTap: onPlayTap,
+                child: isSpeaking
+                    ? SizedBox(
+                        width: volumeSize,
+                        height: volumeSize,
+                        child: const CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : SvgPicture.asset(
+                        AppAssets.volume2,
+                        width: volumeSize,
+                        height: volumeSize,
+                      ),
+              ),
+          ],
+        ),
       ),
     );
   }

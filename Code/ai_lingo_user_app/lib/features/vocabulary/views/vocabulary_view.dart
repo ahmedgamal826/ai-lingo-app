@@ -90,11 +90,18 @@ class _VocabularyViewState extends State<VocabularyView> {
       });
     } catch (error) {
       debugPrint('Loading vocabulary from Firestore failed: $error');
-      if (mounted) {
+      if (!mounted) return;
+      // Defer snackbar so we never touch InheritedWidgets during initState.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not load vocabulary. Please check your connection.')),
+          const SnackBar(
+            content: Text(
+              'Could not load vocabulary. Please check your connection.',
+            ),
+          ),
         );
-      }
+      });
     }
   }
 

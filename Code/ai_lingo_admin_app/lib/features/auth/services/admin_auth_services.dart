@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 /// Error with a message that is safe to show to the user.
 class AuthException implements Exception {
@@ -14,16 +15,19 @@ class AuthException implements Exception {
 
 /// ADMIN app only (ai_lingo_admin_app).
 ///
-/// The dashboard accepts ONE account only: [adminEmail].
-/// Two checks must pass:
-///   1) the signed-in email is exactly [adminEmail];
-///   2) a document with that email exists in the Firestore "admin" collection.
+/// Access requires:
+///   1) the signed-in email is in [allowedAdminEmails];
+///   2) a matching document exists in the Firestore `admin` collection
+///      (`email` field equals the signed-in email, case-insensitive).
 class AdminAuthService {
   AdminAuthService._();
   static final AdminAuthService instance = AdminAuthService._();
 
-  /// The ONLY account allowed into the dashboard.
-  static const String adminEmail = 'so@gmail.com';
+  /// Accounts allowed to enter the dashboard (must also exist in Firestore).
+  static const Set<String> allowedAdminEmails = {
+    'so@gmail.com',
+    'newadmin@gmail.com',
+  };
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -32,8 +36,17 @@ class AdminAuthService {
 
   User? get currentUser => _auth.currentUser;
 
-  bool _isAdminEmail(String? email) =>
-      email?.trim().toLowerCase() == adminEmail;
+  String? _normalizeEmail(String? email) {
+    final value = email?.trim().toLowerCase();
+    if (value == null || value.isEmpty) return null;
+    return value;
+  }
+
+  bool _isAdminEmail(String? email) {
+    final normalized = _normalizeEmail(email);
+    if (normalized == null) return false;
+    return allowedAdminEmails.contains(normalized);
+  }
 
   // ---------------------------------------------------------------- Login
   Future<void> signIn({required String email, required String password}) async {
@@ -44,24 +57,24 @@ class AdminAuthService {
       ),
     );
 
-    // 1) Only this email gets in, whatever the account/password is.
-    if (!_isAdminEmail(credential.user?.email)) {
+    final signedInEmail = _normalizeEmail(credential.user?.email);
+    if (signedInEmail == null || !_isAdminEmail(signedInEmail)) {
       await _auth.signOut();
       throw const AuthException('This account does not have admin access.');
     }
 
-    // 2) It must also be listed in Firestore.
     final bool listed;
     try {
-      listed = await _isListedInFirestore();
+      listed = await _isListedInFirestore(signedInEmail);
     } on AuthException {
       await _auth.signOut();
       rethrow;
     }
     if (!listed) {
       await _auth.signOut();
-      throw const AuthException(
-        'This account is not listed as an admin in Firestore.',
+      throw AuthException(
+        'This account is not listed as an admin in Firestore. '
+        'Add a document in the "admin" collection with email "$signedInEmail".',
       );
     }
   }
@@ -72,15 +85,17 @@ class AdminAuthService {
     final user = _auth.currentUser;
     if (user == null) return false;
 
-    if (!_isAdminEmail(user.email)) {
+    final email = _normalizeEmail(user.email);
+    if (email == null || !_isAdminEmail(email)) {
       await _auth.signOut();
       return false;
     }
     try {
-      final listed = await _isListedInFirestore();
+      final listed = await _isListedInFirestore(email);
       if (!listed) await _auth.signOut();
       return listed;
-    } on AuthException {
+    } on AuthException catch (error) {
+      debugPrint('Admin verification failed: $error');
       return false; // could not verify (offline ...) -> stay out
     }
   }
@@ -88,15 +103,28 @@ class AdminAuthService {
   Future<void> signOut() => _auth.signOut();
 
   // --------------------------------------------------------------- Helpers
-  Future<bool> _isListedInFirestore() async {
+  Future<bool> _isListedInFirestore(String email) async {
+    final normalized = _normalizeEmail(email);
+    if (normalized == null) return false;
+
     final snapshot = await _guard(
       () => _db
           .collection('admin')
-          .where('email', isEqualTo: adminEmail)
+          .where('email', isEqualTo: normalized)
           .limit(1)
           .get(),
     );
-    return snapshot.docs.isNotEmpty;
+    if (snapshot.docs.isNotEmpty) return true;
+
+    // Some projects store the original casing in Firestore.
+    final originalCaseSnap = await _guard(
+      () => _db
+          .collection('admin')
+          .where('email', isEqualTo: email.trim())
+          .limit(1)
+          .get(),
+    );
+    return originalCaseSnap.docs.isNotEmpty;
   }
 
   Future<T> _guard<T>(Future<T> Function() action) async {

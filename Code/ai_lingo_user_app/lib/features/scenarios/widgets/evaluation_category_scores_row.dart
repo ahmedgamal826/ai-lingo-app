@@ -40,7 +40,7 @@ class _CategoryScoreCard extends StatelessWidget {
       child: Column(
         children: [
           CustomText(
-            '${score.score}',
+            score.isAvailable ? '${score.score}' : '--',
             style: AppTextStyles.evaluationCategoryScore,
             textAlign: TextAlign.center,
           ),

@@ -1,0 +1,17 @@
+enum TravelIntent {
+  greeting,
+  destination,
+  dates,
+  duration,
+  flight,
+  hotel,
+  transportation,
+  directions,
+  sightseeing,
+  luggage,
+  travelProblem,
+  askHelp,
+  gratitude,
+  clarification,
+  unknown,
+}

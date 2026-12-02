@@ -1,4 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../progress/services/learner_progress_service.dart';
 import '../models/learner_profile_model.dart';
 import 'learner_profile_state.dart';
 
@@ -10,7 +12,10 @@ class LearnerProfileCubit extends Cubit<LearnerProfileState> {
   void updateUniversity(String value) => _updateProfile(university: value);
   void updateLanguage(String value) => _updateProfile(language: value);
   void updateStudyGoal(String value) => _updateProfile(studyGoal: value);
-  void updateDailyGoal(String value) => _updateProfile(dailyGoal: value);
+  void updateDailyGoal(String value) {
+    _updateProfile(dailyGoal: value);
+    LearnerProgressService.instance.applyDailyGoalLabel(value);
+  }
   void toggleDailyReminder(bool value) => emit(state.copyWith(profile: state.profile.copyWith(dailyReminderEnabled: value)));
   void updateDailyReminderTime(String value) => emit(state.copyWith(profile: state.profile.copyWith(dailyReminderTime: value)));
 

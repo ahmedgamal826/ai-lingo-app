@@ -100,7 +100,7 @@ class AppStrings {
   static const String quizFinish = 'Finish Test';
   static const String quizExitTitle = 'Leave quiz?';
   static const String quizExitMessage =
-      'Your progress in this session will be lost if you leave now.';
+      'Your messages are saved. You can leave and continue this practice later.';
   static const String quizStay = 'Stay';
   static const String quizLeave = 'Leave';
 
@@ -127,6 +127,15 @@ class AppStrings {
   static const String conversationLeaveTitle = 'Leave conversation?';
   static const String conversationLeaveMessage =
       'Your current practice session will end without evaluation.';
+  static const String conversationLeaveSubtitle =
+      'Are you sure you want to leave this practice session?';
+  static const String conversationLeaveProgressTitle = 'Your progress is saved';
+  static const String conversationLeaveProgressBody =
+      "You can return later and continue where you left off. This session won't be evaluated yet.";
+  static const String conversationLeaveProgressWarningTitle =
+      'Progress may not be saved yet';
+  static const String conversationLeaveProgressWarningBody =
+      'Some messages are still syncing. You can stay and wait, or leave and risk losing unsaved replies.';
 
   // Conversation Evaluation
   static const String evaluationTitle = 'Look at you grow';

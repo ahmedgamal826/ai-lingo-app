@@ -2,18 +2,19 @@ import 'package:flutter/foundation.dart';
 
 /// In-app learner progress snapshot shared by Progress and Home.
 ///
-/// Values mirror the existing Progress UI mock data until a backend exists.
+/// Values are filled from Firestore-backed Home / Practice aggregates — not
+/// fabricated placeholders.
 class LearnerProgressService extends ChangeNotifier {
   LearnerProgressService._();
 
   static final LearnerProgressService instance = LearnerProgressService._();
 
-  int streakDays = 7;
-  int minutesDone = 10;
+  int streakDays = 0;
+  int minutesDone = 0;
   int minutesGoal = 15;
-  int conversationsCompleted = 24;
-  int wordsSaved = 128;
-  int averageScorePercent = 86;
+  int conversationsCompleted = 0;
+  int wordsSaved = 0;
+  int averageScorePercent = 0;
   int leaderboardRank = 12;
 
   int get progressPercent {
@@ -51,8 +52,12 @@ class LearnerProgressService extends ChangeNotifier {
   }) {
     conversationsCompleted += 1;
     minutesDone += addedMinutes;
-    averageScorePercent =
-        ((averageScorePercent + overallScore.clamp(0, 100)) / 2).round();
+    if (averageScorePercent <= 0) {
+      averageScorePercent = overallScore.clamp(0, 100);
+    } else {
+      averageScorePercent =
+          ((averageScorePercent + overallScore.clamp(0, 100)) / 2).round();
+    }
     notifyListeners();
   }
 }

@@ -1,0 +1,17 @@
+enum DailyConversationsIntent {
+  greeting,
+  wellbeing,
+  dailyRoutine,
+  workStudy,
+  weather,
+  hobbies,
+  food,
+  family,
+  feelings,
+  opinions,
+  plans,
+  invitations,
+  gratitude,
+  clarification,
+  unknown,
+}

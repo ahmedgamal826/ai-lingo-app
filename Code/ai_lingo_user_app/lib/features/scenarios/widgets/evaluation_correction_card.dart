@@ -37,19 +37,21 @@ class EvaluationCorrectionCard extends StatelessWidget {
           CustomText(
             'You said: "${correction.originalText}"',
             style: AppTextStyles.evaluationSaid,
-            maxLines: 5,
+            maxLines: 8,
           ),
           const SizedBox(height: AppDimensions.spaceSm),
           CustomText(
-            'Try: "${correction.correctedText}"',
+            correction.isStyleSuggestion
+                ? 'More natural: "${correction.correctedText}"'
+                : 'Better version: "${correction.correctedText}"',
             style: AppTextStyles.evaluationTry,
-            maxLines: 5,
+            maxLines: 8,
           ),
           const SizedBox(height: AppDimensions.spaceSm),
           CustomText(
             correction.explanation,
             style: AppTextStyles.evaluationExplanation,
-            maxLines: 5,
+            maxLines: 8,
           ),
         ],
       ),

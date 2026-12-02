@@ -60,6 +60,7 @@ class ScenarioConversationProfiles {
         'Coming right up. Is there anything else I can get for you?',
       ],
       suggestedPhrases: [
+        'What would you recommend?',
         'Could I have the bill, please?',
         'Does this dish contain any nuts?',
       ],
@@ -89,8 +90,9 @@ class ScenarioConversationProfiles {
         'Thanks. Do you have any questions for me?',
       ],
       suggestedPhrases: [
-        'I am excited about this opportunity because...',
-        'In my previous role, I was responsible for...',
+        'Could you tell me about your previous experience?',
+        'What were your main responsibilities?',
+        'What skills did you develop in your last role?',
       ],
       coachingCorrection: GrammarCorrection(
         badgeLabel: 'GRAMMAR · TENSE',

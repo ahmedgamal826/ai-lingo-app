@@ -19,21 +19,25 @@ class HomeState {
     required this.savedWord,
     required this.stats,
     this.selectedNavIndex = 0,
+    this.isLoadingStats = false,
+    this.isSpeakingWord = false,
+    this.statsError,
   });
 
   factory HomeState.initial() {
-    return const HomeState(
+    return HomeState(
       userInitials: 'AC',
       userName: 'Alex',
       levelLabel: 'B1 Intermediate · Keep it going!',
       rank: 12,
       unreadCount: 3,
-      streakLabel: '🔥 7-day streak',
-      minutesDone: 10,
+      streakLabel: '🔥 0-day streak',
+      minutesDone: 0,
       minutesGoal: 15,
-      progressPercent: 67,
+      progressPercent: 0,
       selectedNavIndex: 0,
-      scenarios: [
+      isLoadingStats: true,
+      scenarios: const [
         ScenarioSuggestion(
           title: 'At a restaurant',
           meta: 'Everyday · 8 min',
@@ -45,14 +49,11 @@ class HomeState {
           iconAsset: AppAssets.briefcaseBusiness,
         ),
       ],
-      savedWord: SavedWordPreview(
-        word: 'Accommodate',
-        definition: 'To provide what someone needs',
-      ),
-      stats: [
-        LearningStat(value: '24', label: AppStrings.conversationsLabel),
-        LearningStat(value: '128', label: AppStrings.wordsSavedLabel),
-        LearningStat(value: '86%', label: AppStrings.avgScoreLabel),
+      savedWord: SavedWordPreview.empty(),
+      stats: const [
+        LearningStat(value: '--', label: AppStrings.conversationsLabel),
+        LearningStat(value: '--', label: AppStrings.wordsSavedLabel),
+        LearningStat(value: '--', label: AppStrings.avgScoreLabel),
       ],
     );
   }
@@ -69,9 +70,10 @@ class HomeState {
   final List<ScenarioSuggestion> scenarios;
   final SavedWordPreview savedWord;
   final List<LearningStat> stats;
-
-  /// Bottom navigation selection. `0` = Home.
   final int selectedNavIndex;
+  final bool isLoadingStats;
+  final bool isSpeakingWord;
+  final String? statsError;
 
   String get greeting => 'Hey, $userName 👋';
 
@@ -79,6 +81,9 @@ class HomeState {
       '$minutesDone of $minutesGoal ${AppStrings.minutesTodaySuffix}';
 
   String get progressPercentLabel => '$progressPercent%';
+
+  /// Slider fraction derived from the same percent used in the label.
+  double get progressFraction => (progressPercent / 100).clamp(0.0, 1.0);
 
   String get rankLabel => '#$rank';
 
@@ -96,6 +101,10 @@ class HomeState {
     SavedWordPreview? savedWord,
     List<LearningStat>? stats,
     int? selectedNavIndex,
+    bool? isLoadingStats,
+    bool? isSpeakingWord,
+    String? statsError,
+    bool clearStatsError = false,
   }) {
     return HomeState(
       userInitials: userInitials ?? this.userInitials,
@@ -111,6 +120,9 @@ class HomeState {
       savedWord: savedWord ?? this.savedWord,
       stats: stats ?? this.stats,
       selectedNavIndex: selectedNavIndex ?? this.selectedNavIndex,
+      isLoadingStats: isLoadingStats ?? this.isLoadingStats,
+      isSpeakingWord: isSpeakingWord ?? this.isSpeakingWord,
+      statsError: clearStatsError ? null : (statsError ?? this.statsError),
     );
   }
 }

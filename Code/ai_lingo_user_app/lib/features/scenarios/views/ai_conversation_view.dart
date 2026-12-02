@@ -8,7 +8,6 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../core/widgets/custom_app_bar.dart';
-import '../core/widgets/custom_dialog.dart';
 import '../core/widgets/custom_text.dart';
 import '../models/conversation_models.dart';
 import '../models/scenario_models.dart';
@@ -18,6 +17,7 @@ import '../widgets/conversation_hint_card.dart';
 import '../widgets/conversation_input_bar.dart';
 import '../widgets/conversation_message_bubble.dart';
 import '../widgets/conversation_status_row.dart';
+import '../widgets/leave_conversation_dialog.dart';
 import 'conversation_evaluation_view.dart';
 
 /// AI Conversation screen (Figma node 6:77823).
@@ -26,16 +26,54 @@ class AiConversationView extends StatelessWidget {
     super.key,
     required this.scenario,
     this.levelLabel,
+    this.levelCode,
+    this.resumeSessionId,
+    this.previousSessionId,
+    this.seedMessages,
+    this.resumeLatestInProgress = true,
+    this.launchMode = PracticeLaunchMode.autoResumeOrNew,
   });
 
   final ScenarioItem scenario;
   final String? levelLabel;
+  final String? levelCode;
+  final String? resumeSessionId;
+  final String? previousSessionId;
+
+  /// Messages already in memory (Continue Learning fast path).
+  final List<ConversationMessage>? seedMessages;
+
+  /// When true (default), resume the latest in-progress session for this scenario.
+  final bool resumeLatestInProgress;
+
+  /// Explicit session launch mode (Continue Learning / Try Again / entry).
+  final PracticeLaunchMode launchMode;
 
   @override
   Widget build(BuildContext context) {
+    final resolvedLevelLabel =
+        (levelLabel != null && levelLabel!.trim().isNotEmpty)
+            ? levelLabel!.trim()
+            : 'B1 Intermediate';
+    final resolvedLevelCode =
+        (levelCode != null && levelCode!.trim().isNotEmpty)
+            ? levelCode!.trim()
+            : 'B1';
+
     return BlocProvider(
-      create: (_) =>
-          ConversationCubit(scenario: scenario, levelLabel: levelLabel),
+      create: (_) => ConversationCubit(
+        scenario: scenario,
+        levelLabel: resolvedLevelLabel,
+        levelCode: resolvedLevelCode,
+        resumeSessionId: resumeSessionId,
+        previousSessionId: previousSessionId,
+        seedMessages: seedMessages,
+        resumeLatestInProgress:
+            launchMode == PracticeLaunchMode.autoResumeOrNew &&
+            resumeSessionId == null &&
+            resumeLatestInProgress,
+        launchMode: launchMode,
+      ),
       child: const _AiConversationBody(),
     );
   }
@@ -101,43 +139,28 @@ class _AiConversationBodyState extends State<_AiConversationBody> {
           evaluation: result,
           scenario: cubit.state.scenario,
           levelLabel: cubit.state.levelLabel,
+          sessionId: cubit.state.sessionId,
+          messages: List<ConversationMessage>.from(cubit.state.messages),
         ),
       ),
     );
   }
 
+  /// Opens the centered Leave confirmation dialog (no bottom sheet).
   Future<void> _showMoreOptions(BuildContext context) async {
-    final leave = await showModalBottomSheet<bool>(
-      context: context,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                title: const Text(AppStrings.conversationLeave),
-                onTap: () => Navigator.pop(sheetContext, true),
-              ),
-              ListTile(
-                title: const Text(AppStrings.cancel),
-                onTap: () => Navigator.pop(sheetContext, false),
-              ),
-            ],
-          ),
-        );
-      },
+    final cubit = context.read<ConversationCubit>();
+    final confirmed = await LeaveConversationDialog.show(
+      context,
+      progressSaved: cubit.hasConfirmedSavedProgress,
+      onLeave: cubit.hasPendingMessagePersistence
+          ? () async {
+              await cubit.flushPendingPersistence();
+            }
+          : null,
     );
-    if (leave == true && context.mounted) {
-      final confirmed = await CustomDialog.showConfirm(
-        context,
-        title: AppStrings.conversationLeaveTitle,
-        message: AppStrings.conversationLeaveMessage,
-        confirmLabel: AppStrings.quizLeave,
-        cancelLabel: AppStrings.quizStay,
-      );
-      if (confirmed == true && context.mounted) {
-        Navigator.of(context).maybePop();
-      }
+    if (confirmed == true && context.mounted) {
+      // Existing leave behavior: exit without End & Evaluate.
+      Navigator.of(context).maybePop();
     }
   }
 
@@ -151,14 +174,34 @@ class _AiConversationBodyState extends State<_AiConversationBody> {
       listener: (context, state) {
         _scrollToBottom();
         if (state.errorMessage != null) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(state.errorMessage!)));
-          context.read<ConversationCubit>().clearError();
+          final cubit = context.read<ConversationCubit>();
+          final message = state.errorMessage!;
+          final canRetry =
+              state.canRetryOpening || state.canRetryRestore;
+          final messenger = ScaffoldMessenger.of(context);
+          messenger.hideCurrentSnackBar();
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(message),
+              action: canRetry
+                  ? SnackBarAction(
+                      label: AppStrings.retry,
+                      onPressed: () {
+                        messenger.hideCurrentSnackBar();
+                        // ignore: discarded_futures
+                        cubit.retryOpening();
+                      },
+                    )
+                  : null,
+            ),
+          );
+          cubit.clearError();
         }
       },
       builder: (context, state) {
         final isEvaluating = state.status == ConversationStatus.evaluating;
+        final isRestoring = state.isRestoring ||
+            state.status == ConversationStatus.restoring;
         return Scaffold(
           backgroundColor: const Color(0xFFF7F8FC),
           appBar: CustomAppBar(
@@ -237,42 +280,56 @@ class _AiConversationBodyState extends State<_AiConversationBody> {
                 children: [
                   ConversationStatusRow(
                     availability: state.partnerAvailability,
-                    canEvaluate: state.canEvaluate,
+                    canEvaluate: state.canEvaluate && !isRestoring,
                     isEvaluating: isEvaluating,
                     onEndAndEvaluate: () => _endAndEvaluate(context),
                   ),
                   const SizedBox(height: AppDimensions.spaceMd),
                   Expanded(
-                    child: ListView.separated(
-                      controller: _scrollController,
-                      itemCount:
-                          state.messages.length + (state.isAiTyping ? 1 : 0),
-                      separatorBuilder: (context, index) =>
-                      // separatorBuilder: (_, _) =>
-                          const SizedBox(height: AppDimensions.spaceMd),
-                      itemBuilder: (context, index) {
-                        if (index >= state.messages.length) {
-                          return Align(
-                            alignment: Alignment.centerLeft,
-                            child: CustomText(
-                              AppStrings.conversationTyping,
-                              style: AppTextStyles.caption,
+                    child: isRestoring && state.messages.isEmpty
+                        ? Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const CircularProgressIndicator(),
+                                const SizedBox(height: AppDimensions.spaceMd),
+                                CustomText(
+                                  'Restoring your conversation…',
+                                  style: AppTextStyles.caption,
+                                ),
+                              ],
                             ),
-                          );
-                        }
-                        return ConversationMessageBubble(
-                          message: state.messages[index],
-                        );
-                      },
-                    ),
+                          )
+                        : ListView.separated(
+                            controller: _scrollController,
+                            itemCount: state.messages.length +
+                                (state.isAiTyping ? 1 : 0),
+                            separatorBuilder: (context, index) =>
+                                const SizedBox(height: AppDimensions.spaceMd),
+                            itemBuilder: (context, index) {
+                              if (index >= state.messages.length) {
+                                return Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: CustomText(
+                                    AppStrings.conversationTyping,
+                                    style: AppTextStyles.caption,
+                                  ),
+                                );
+                              }
+                              return ConversationMessageBubble(
+                                message: state.messages[index],
+                              );
+                            },
+                          ),
                   ),
                   const SizedBox(height: AppDimensions.spaceMd),
                   ConversationHintCard(hint: state.currentHint),
                   const SizedBox(height: AppDimensions.spaceMd),
                   ConversationInputBar(
                     controller: _inputController,
-                    enabled: state.canSend && !isEvaluating,
-                    isBusy: state.isSending || state.isAiTyping,
+                    enabled: state.canSend && !isEvaluating && !isRestoring,
+                    isBusy:
+                        state.isSending || state.isAiTyping || isRestoring,
                     onSend: (_) => _send(context),
                   ),
                 ],

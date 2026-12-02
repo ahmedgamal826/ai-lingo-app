@@ -27,11 +27,15 @@ class ConversationEvaluationView extends StatelessWidget {
     required this.evaluation,
     required this.scenario,
     required this.levelLabel,
+    this.sessionId,
+    this.messages = const [],
   });
 
   final ConversationEvaluation evaluation;
   final ScenarioItem scenario;
   final String levelLabel;
+  final String? sessionId;
+  final List<ConversationMessage> messages;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +44,9 @@ class ConversationEvaluationView extends StatelessWidget {
       child: _ConversationEvaluationBody(
         scenario: scenario,
         levelLabel: levelLabel,
+        evaluation: evaluation,
+        sessionId: sessionId,
+        messages: messages,
       ),
     );
   }
@@ -49,22 +56,54 @@ class _ConversationEvaluationBody extends StatelessWidget {
   const _ConversationEvaluationBody({
     required this.scenario,
     required this.levelLabel,
+    required this.evaluation,
+    required this.messages,
+    this.sessionId,
   });
 
   final ScenarioItem scenario;
   final String levelLabel;
+  final ConversationEvaluation evaluation;
+  final List<ConversationMessage> messages;
+  final String? sessionId;
 
   void _tryAgain(BuildContext context) {
+    // Fresh attempt — new sessionId; keep previous session + evaluation intact.
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            AiConversationView(scenario: scenario, levelLabel: levelLabel),
+        builder: (_) => AiConversationView(
+          scenario: scenario,
+          levelLabel: levelLabel,
+          levelCode: evaluation.levelCode,
+          previousSessionId: sessionId,
+          resumeLatestInProgress: false,
+          launchMode: PracticeLaunchMode.freshAttempt,
+        ),
       ),
     );
   }
 
   void _continueLearning(BuildContext context) {
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    final targetSessionId = sessionId?.trim();
+    if (targetSessionId == null || targetSessionId.isEmpty) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      return;
+    }
+
+    // Same sessionId + in-memory messages for instant restore (no fork/copy).
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => AiConversationView(
+          scenario: scenario,
+          levelLabel: levelLabel,
+          levelCode: evaluation.levelCode,
+          resumeSessionId: targetSessionId,
+          seedMessages: messages,
+          resumeLatestInProgress: false,
+          launchMode: PracticeLaunchMode.continueSession,
+        ),
+      ),
+    );
   }
 
   void _next(BuildContext context) {
@@ -156,10 +195,34 @@ class _ConversationEvaluationBody extends StatelessWidget {
                           style: AppTextStyles.sectionTitle,
                         ),
                         const SizedBox(height: AppDimensions.spaceMd),
-                        for (final correction in evaluation.corrections) ...[
-                          EvaluationCorrectionCard(correction: correction),
-                          const SizedBox(height: AppDimensions.spaceMd),
-                        ],
+                        if (evaluation.corrections.isEmpty)
+                          CustomCard(
+                            backgroundColor: AppColors.white,
+                            elevation: AppDimensions.elevationSm,
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.radiusLg,
+                            ),
+                            padding: const EdgeInsets.all(
+                              AppDimensions.paddingMd,
+                            ),
+                            child: CustomText(
+                              evaluation.strengthsSummary ??
+                                  (evaluation.isInsufficient
+                                      ? 'No corrections yet — add a fuller reply so we can check grammar and vocabulary from your own words.'
+                                      : evaluation.isPartial
+                                          ? 'No correction cards for the scored categories — keep practicing the areas still marked --.'
+                                          : 'No grammar or vocabulary fixes found in your messages for this attempt.'),
+                              style: AppTextStyles.evaluationCoachBody.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                              maxLines: 6,
+                            ),
+                          )
+                        else
+                          for (final correction in evaluation.corrections) ...[
+                            EvaluationCorrectionCard(correction: correction),
+                            const SizedBox(height: AppDimensions.spaceMd),
+                          ],
                         const SizedBox(height: AppDimensions.spaceSm),
                         CustomText(
                           AppStrings.evaluationCoachTitle,
@@ -180,7 +243,7 @@ class _ConversationEvaluationBody extends StatelessWidget {
                             style: AppTextStyles.evaluationCoachBody.copyWith(
                               color: AppColors.textSecondary,
                             ),
-                            maxLines: 10,
+                            maxLines: 12,
                           ),
                         ),
                         const SizedBox(height: AppDimensions.spaceXl),
@@ -189,14 +252,21 @@ class _ConversationEvaluationBody extends StatelessWidget {
                           style: AppTextStyles.sectionTitle,
                         ),
                         const SizedBox(height: AppDimensions.spaceMd),
-                        for (final phrase in evaluation.suggestedPhrases) ...[
+                        if (evaluation.suggestedPhrases.isEmpty)
                           CustomText(
-                            '"$phrase"',
-                            style: AppTextStyles.evaluationSuggestion,
+                            'Practice one more scenario-specific reply, then evaluate again.',
+                            style: AppTextStyles.bodySecondary,
                             maxLines: 3,
-                          ),
-                          const SizedBox(height: AppDimensions.spaceMd),
-                        ],
+                          )
+                        else
+                          for (final phrase in evaluation.suggestedPhrases) ...[
+                            CustomText(
+                              '"$phrase"',
+                              style: AppTextStyles.evaluationSuggestion,
+                              maxLines: 3,
+                            ),
+                            const SizedBox(height: AppDimensions.spaceMd),
+                          ],
                       ],
                     ),
                   ),

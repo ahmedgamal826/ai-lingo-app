@@ -2,9 +2,8 @@ import '../models/conversation_models.dart';
 import '../models/scenario_models.dart';
 import 'conversation_ai_service.dart';
 
-/// Temporary local partner used until Gemini / Firebase AI Logic is wired.
-///
-/// Replies are scripted for the selected scenario — not live model output.
+/// Local scripted partner for scenarios that are not yet on live Gemini,
+/// and as the session fallback when Gemini returns `quota_exceeded`.
 class MockConversationAiService implements ConversationAiService {
   MockConversationAiService({this.latency = const Duration(milliseconds: 700)});
 
@@ -18,6 +17,7 @@ class MockConversationAiService implements ConversationAiService {
   Future<ConversationMessage> createOpeningMessage({
     required ScenarioItem scenario,
     required ScenarioConversationProfile profile,
+    String? levelLabel,
   }) async {
     await Future<void>.delayed(latency);
     return ConversationMessage(
@@ -25,6 +25,7 @@ class MockConversationAiService implements ConversationAiService {
       sender: MessageSender.ai,
       text: profile.openingMessage,
       createdAt: DateTime.now(),
+      source: 'mock',
     );
   }
 
@@ -34,6 +35,7 @@ class MockConversationAiService implements ConversationAiService {
     required ScenarioConversationProfile profile,
     required List<ConversationMessage> history,
     required String userMessage,
+    String? levelLabel,
   }) async {
     await Future<void>.delayed(latency);
     final replies = profile.replyBank;
@@ -47,6 +49,7 @@ class MockConversationAiService implements ConversationAiService {
       sender: MessageSender.ai,
       text: text,
       createdAt: DateTime.now(),
+      source: 'mock',
     );
   }
 }

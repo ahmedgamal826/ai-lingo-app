@@ -24,7 +24,9 @@ class EvaluationOverallScoreCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           CustomText(
-            '${evaluation.overallScore}',
+            evaluation.hasSufficientEvidence && evaluation.overallScore != null
+                ? '${evaluation.overallScore}'
+                : '--',
             style: AppTextStyles.evaluationOverallScore,
           ),
           const SizedBox(height: 2),
@@ -36,7 +38,7 @@ class EvaluationOverallScoreCard extends StatelessWidget {
           CustomText(
             evaluation.overallSummary,
             style: AppTextStyles.evaluationSummary,
-            maxLines: 3,
+            maxLines: 6,
           ),
         ],
       ),
