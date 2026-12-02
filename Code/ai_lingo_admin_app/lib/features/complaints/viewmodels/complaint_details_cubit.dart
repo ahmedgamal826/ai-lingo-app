@@ -2,7 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../models/complaint_models.dart';
 import '../services/complaints_service.dart';
-import '../services/mock_complaints_service.dart';
+import '../services/firestore_complaints_service.dart';
 import 'complaint_details_state.dart';
 
 /// ViewModel for the Admin Complaint Details & Reply screen.
@@ -11,7 +11,7 @@ class ComplaintDetailsCubit extends Cubit<ComplaintDetailsState> {
     required this.complaintId,
     this.initialComplaint,
     ComplaintsService? service,
-  }) : _service = service ?? MockComplaintsService.instance,
+  }) : _service = service ?? FirestoreComplaintsService(),
        super(ComplaintDetailsState.initial()) {
     _load();
   }
@@ -78,6 +78,22 @@ class ComplaintDetailsCubit extends Cubit<ComplaintDetailsState> {
     emit(
       state.copyWith(selectedStatus: status, clearError: true, clearInfo: true),
     );
+  }
+
+  Future<void> startWorking() async {
+    if (state.complaint == null || state.isSubmitting) return;
+    emit(state.copyWith(status: ComplaintDetailsStatus.submitting, clearError: true));
+    try {
+      await _service.updateStatus(complaintId, ComplaintStatus.inProgress);
+      final updated = await _service.fetchComplaintById(complaintId);
+      if (isClosed) return;
+      emit(state.copyWith(status: ComplaintDetailsStatus.ready, complaint: updated,
+        selectedStatus: updated.status, clearError: true));
+    } catch (e) {
+      if (isClosed) return;
+      emit(state.copyWith(status: ComplaintDetailsStatus.ready,
+        errorMessage: 'Could not start working on this complaint: $e'));
+    }
   }
 
   Future<void> submit() async {

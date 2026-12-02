@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../models/quiz_models.dart';
+import '../viewmodels/quizzes_cubit.dart';
 import '../widgets/quiz_learner_result_tile.dart';
 import '../widgets/quiz_metric_tile.dart';
 import '../widgets/quiz_scaffold.dart';
@@ -11,6 +13,7 @@ import '../widgets/quiz_text_field.dart';
 import 'quiz_adjust_score_view.dart';
 
 /// Test Results: metrics, search, and the learner list.
+/// Learners are loaded from, and adjusted scores saved to, local storage.
 class QuizResultsView extends StatefulWidget {
   const QuizResultsView({super.key, required this.week, required this.title});
 
@@ -25,69 +28,52 @@ class QuizResultsView extends StatefulWidget {
 }
 
 class _QuizResultsViewState extends State<QuizResultsView> {
-  // Temporary sample data (match Figma). The Cubit will provide real data.
-  static const List<QuizLearnerResult> _initial = [
-    QuizLearnerResult(
-      name: 'Sofia Rivera',
-      email: 'sofia.rivera@university.edu',
-      initials: 'SR',
-      score: 100,
-      time: '12:08',
-    ),
-    QuizLearnerResult(
-      name: 'Liam Parker',
-      email: 'liam.parker@university.edu',
-      initials: 'LP',
-      score: 98,
-      time: '13:42',
-    ),
-    QuizLearnerResult(
-      name: 'Olivia Brown',
-      email: 'olivia.brown@university.edu',
-      initials: 'OB',
-      score: 96,
-      time: '15:21',
-    ),
-    QuizLearnerResult(
-      name: 'Alex Carter',
-      email: 'alex.carter@university.edu',
-      initials: 'AC',
-      score: 90,
-      time: '14:32',
-      adjustment: 5,
-      reason:
-      'Question 8: Answer key reviewed. Learner selected the correct past simple sentence. Awarded 5 points.',
-    ),
-    QuizLearnerResult(
-      name: 'Mia Chen',
-      email: 'mia.chen@university.edu',
-      initials: 'MC',
-      score: 88,
-      time: '17:03',
-    ),
-    QuizLearnerResult(
-      name: 'Ethan Brooks',
-      email: 'ethan.brooks@university.edu',
-      initials: 'EB',
-      score: 85,
-      time: '16:40',
-    ),
-  ];
-
   final TextEditingController _search = TextEditingController();
-  List<QuizLearnerResult> _learners = List.of(_initial);
+  Quiz? _quiz;
+  List<QuizLearnerResult> _learners = const [];
+  bool _loading = true;
   bool _descending = true;
 
   @override
   void initState() {
     super.initState();
     _search.addListener(() => setState(() {}));
+    _load();
   }
 
   @override
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  void _toast(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _load() async {
+    final cubit = context.read<QuizzesCubit>();
+    final quiz = cubit.quizByWeek(widget.week, widget.title);
+    if (quiz == null) {
+      setState(() => _loading = false);
+      return;
+    }
+    try {
+      final learners = await cubit.getResults(quiz.id);
+      if (!mounted) return;
+      setState(() {
+        _quiz = quiz;
+        _learners = learners;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _quiz = quiz;
+        _loading = false;
+      });
+      _toast('Could not load the results.');
+    }
   }
 
   List<QuizLearnerResult> get _visible {
@@ -105,6 +91,8 @@ class _QuizResultsViewState extends State<QuizResultsView> {
   }
 
   Future<void> _adjust(QuizLearnerResult learner) async {
+    final cubit = context.read<QuizzesCubit>();
+    final quiz = _quiz;
     final updated = await Navigator.of(context).push<QuizLearnerResult>(
       MaterialPageRoute<QuizLearnerResult>(
         builder: (_) => QuizAdjustScoreView(
@@ -120,15 +108,33 @@ class _QuizResultsViewState extends State<QuizResultsView> {
         for (final l in _learners) l.email == updated.email ? updated : l,
       ];
     });
+    if (quiz == null) return;
+    try {
+      await cubit.saveResult(quiz.id, updated);
+    } catch (_) {
+      if (mounted) _toast('Could not save the new score.');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final subtitle =
+        '${widget.week.toUpperCase()} · ${widget.title.toUpperCase()}';
+
+    if (_loading) {
+      return QuizScaffold(
+        title: 'Test Results',
+        subtitle: subtitle,
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    final quiz = _quiz;
     final visible = _visible;
 
     return QuizScaffold(
       title: 'Test Results',
-      subtitle: '${widget.week.toUpperCase()} · ${widget.title.toUpperCase()}',
+      subtitle: subtitle,
       trailing: IconButton(
         // TODO: export results (not in this batch).
         onPressed: () {},
@@ -137,19 +143,27 @@ class _QuizResultsViewState extends State<QuizResultsView> {
       body: ListView(
         padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 24.h),
         children: [
-          // Temporary sample numbers. The Cubit will provide real values.
           Row(
             children: [
-              const Expanded(
-                child: QuizMetricTile(value: '182', label: 'Submissions'),
+              Expanded(
+                child: QuizMetricTile(
+                  value: '${quiz?.submissions ?? 0}',
+                  label: 'Submissions',
+                ),
               ),
               SizedBox(width: 10.w),
-              const Expanded(
-                child: QuizMetricTile(value: '78%', label: 'Average'),
+              Expanded(
+                child: QuizMetricTile(
+                  value: '${quiz?.averageScore ?? 0}%',
+                  label: 'Average',
+                ),
               ),
               SizedBox(width: 10.w),
-              const Expanded(
-                child: QuizMetricTile(value: '96%', label: 'Completion'),
+              Expanded(
+                child: QuizMetricTile(
+                  value: '${quiz?.completionRate ?? 0}%',
+                  label: 'Completion',
+                ),
               ),
             ],
           ),
@@ -192,7 +206,9 @@ class _QuizResultsViewState extends State<QuizResultsView> {
               padding: EdgeInsets.symmetric(vertical: 24.h),
               child: Center(
                 child: Text(
-                  'No learners match your search.',
+                  _learners.isEmpty
+                      ? 'No results yet.'
+                      : 'No learners match your search.',
                   style: TextStyle(
                     fontSize: 11.sp,
                     color: AppColors.textSecondary,

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../services/vocabulary_service.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_colors.dart';
@@ -25,6 +27,7 @@ class VocabularyView extends StatefulWidget {
 
 class _VocabularyViewState extends State<VocabularyView> {
   final TextEditingController _searchController = TextEditingController();
+  final FlutterTts _flutterTts = FlutterTts();
   int _selectedFilter = 0;
   final List<_VocabularyWord> _words = [
     _VocabularyWord(
@@ -57,56 +60,120 @@ class _VocabularyViewState extends State<VocabularyView> {
     ),
   ];
 
+
+  @override
+  void initState() {
+    super.initState();
+    _configureSpeech();
+    _loadWords();
+  }
+
+  Future<void> _configureSpeech() async {
+    await _flutterTts.setLanguage('en-US');
+    await _flutterTts.setSpeechRate(0.45);
+    await _flutterTts.setPitch(1.0);
+  }
+
+  Future<void> _speakWord(String word) async {
+    await _flutterTts.stop();
+    await _flutterTts.speak(word);
+  }
+
+  Future<void> _loadWords() async {
+    try {
+      final storedWords = await VocabularyService.instance.getWords();
+      if (!mounted) return;
+      setState(() {
+        _words
+          ..clear()
+          ..addAll(storedWords.map(_VocabularyWord.fromMap));
+      });
+    } catch (error) {
+      debugPrint('Loading vocabulary from Firestore failed: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not load vocabulary. Please check your connection.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _saveWordToFirestore(_VocabularyWord word) async {
+    final data = word.toMap();
+    try {
+      if (word.id == null) {
+        word.id = await VocabularyService.instance.addWord(data);
+      } else {
+        await VocabularyService.instance.updateWord(word.id!, data);
+      }
+    } catch (error) {
+      debugPrint('Saving vocabulary word failed: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save this word. Please try again.')),
+        );
+        await _loadWords();
+      }
+    }
+  }
+
   List<_VocabularyWord> get _visibleWords {
     final query = _searchController.text.trim().toLowerCase();
     return _words.where((word) {
       final matchesFilter = _selectedFilter == 0 || word.favorite;
-      final matchesSearch = query.isEmpty ||
+      final matchesSearch =
+          query.isEmpty ||
           word.word.toLowerCase().contains(query) ||
           word.meaning.toLowerCase().contains(query);
       return matchesFilter && matchesSearch;
     }).toList();
   }
 
-  int get _favoriteCount =>
-      16 + _words.where((word) => word.favorite).length - 2;
+  int get _allWordsCount => _words.length;
+
+  int get _favoriteCount => _words.where((word) => word.favorite).length;
 
   @override
   void dispose() {
     _searchController.dispose();
+    _flutterTts.stop();
     super.dispose();
   }
 
   Future<void> _openAddWordPage() async {
     final result = await Navigator.push<AddedVocabularyWord>(
       context,
-      MaterialPageRoute(
-        builder: (_) => const AddWordView(),
-      ),
+      MaterialPageRoute(builder: (_) => const AddWordView()),
     );
 
     if (result == null || !mounted) return;
 
-    setState(() {
-      _words.insert(
-        0,
-        _VocabularyWord(
-          word: result.word,
-          phonetic: result.phonetic.isEmpty
-              ? result.partOfSpeech.toLowerCase()
-              : '${result.phonetic} ┬╖ ${result.partOfSpeech.toLowerCase()}',
-          meaning: result.meaning,
-          example: result.example,
-          favorite: result.isFavorite,
-        ),
-      );
-
-      _selectedFilter = 0;
-      _searchController.clear();
-    });
+    final newWord = _VocabularyWord(
+      word: result.word,
+      phonetic: result.phonetic.isEmpty
+          ? result.partOfSpeech.toLowerCase()
+          : '${result.phonetic} ┬╖ ${result.partOfSpeech.toLowerCase()}',
+      meaning: result.meaning,
+      example: result.example,
+      favorite: result.isFavorite,
+    );
+    try {
+      newWord.id = await VocabularyService.instance.addWord(newWord.toMap());
+      if (!mounted) return;
+      setState(() {
+        _words.insert(0, newWord);
+        _selectedFilter = 0;
+        _searchController.clear();
+      });
+    } catch (error) {
+      debugPrint('Adding vocabulary word failed: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save this word. Please try again.')),
+        );
+      }
+    }
   }
-
-
 
   void _showAddWordDialog() {
     final wordController = TextEditingController();
@@ -136,24 +203,33 @@ class _VocabularyViewState extends State<VocabularyView> {
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               final newWord = wordController.text.trim();
               final meaning = meaningController.text.trim();
               if (newWord.isEmpty || meaning.isEmpty) return;
-              setState(() {
-                _words.insert(
-                  0,
-                  _VocabularyWord(
-                    word: newWord,
-                    phonetic: '┬╖ new word',
-                    meaning: meaning,
-                    example: 'Tap to add an example sentence.',
-                  ),
-                );
-                _selectedFilter = 0;
-                _searchController.clear();
-              });
-              Navigator.pop(dialogContext);
+              final item = _VocabularyWord(
+                word: newWord,
+                phonetic: '┬╖ new word',
+                meaning: meaning,
+                example: 'Tap to add an example sentence.',
+              );
+              try {
+                item.id = await VocabularyService.instance.addWord(item.toMap());
+                if (!mounted) return;
+                setState(() {
+                  _words.insert(0, item);
+                  _selectedFilter = 0;
+                  _searchController.clear();
+                });
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+              } catch (error) {
+                debugPrint('Adding vocabulary word failed: $error');
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Could not save this word. Please try again.')),
+                  );
+                }
+              }
             },
             child: const Text('Add'),
           ),
@@ -250,9 +326,7 @@ class _VocabularyViewState extends State<VocabularyView> {
             builder: (context, constraints) {
               return SingleChildScrollView(
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: constraints.maxHeight,
-                  ),
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(14, 13, 14, 12),
                     child: Column(
@@ -262,9 +336,18 @@ class _VocabularyViewState extends State<VocabularyView> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            VocabularySearchField(controller: _searchController, onChanged: (_) => setState(() {})),
+                            VocabularySearchField(
+                              controller: _searchController,
+                              onChanged: (_) => setState(() {}),
+                            ),
                             const SizedBox(height: 11),
-                            VocabularyFilterTabs(selectedFilter: _selectedFilter, favoriteCount: _favoriteCount, onChanged: (index) => setState(() => _selectedFilter = index)),
+                            VocabularyFilterTabs(
+                              selectedFilter: _selectedFilter,
+                              allWordsCount: _allWordsCount,
+                              favoriteCount: _favoriteCount,
+                              onChanged: (index) =>
+                                  setState(() => _selectedFilter = index),
+                            ),
                             const SizedBox(height: 11),
                             Row(
                               children: [
@@ -295,7 +378,21 @@ class _VocabularyViewState extends State<VocabularyView> {
                         ),
                         Container(height: 16),
                         ..._visibleWords.map(
-                          (word) => VocabularyWordCard(word: word.word, phonetic: word.phonetic, meaning: word.meaning, example: word.example, isFavorite: word.favorite, onTap: () => _openWordDetail(word), onFavoriteTap: () => setState(() => word.favorite = !word.favorite)),
+                          (word) => VocabularyWordCard(
+                            word: word.word,
+                            phonetic: word.phonetic,
+                            meaning: word.meaning,
+                            example: word.example,
+                            isFavorite: word.favorite,
+                            onTap: () => _openWordDetail(word),
+                            onFavoriteTap: () {
+                              setState(() => word.favorite = !word.favorite);
+                              _saveWordToFirestore(word).then((_) {
+                                // Keep the visible state consistent if the write fails.
+                              });
+                            },
+                            onSpeakerTap: () => _speakWord(word.word),
+                          ),
                         ),
                         if (_visibleWords.isEmpty)
                           const Padding(
@@ -318,40 +415,42 @@ class _VocabularyViewState extends State<VocabularyView> {
             },
           ),
         ),
-        bottomNavigationBar: (widget.showBottomNav ? CustomBottomNavBar(
-          currentIndex: 2,
-          onTap: (index) {
-            if (index == 3) {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const ProgressView()),
-              );
-            }
-          },
-          items: [
-            const BottomNavItem(label: 'Home', icon: Icons.home_outlined),
-            BottomNavItem(
-              label: 'Practice',
-              icon: Icons.forum_outlined,
-              iconAsset: AppAssets.icon('messages-square.svg'),
-            ),
-            BottomNavItem(
-              label: 'Vocabulary',
-              icon: Icons.menu_book_outlined,
-              iconAsset: AppAssets.icon('book-open.svg'),
-            ),
-            BottomNavItem(
-              label: 'Progress',
-              icon: Icons.bar_chart,
-              iconAsset: AppAssets.icon('Progress.svg'),
-            ),
-            BottomNavItem(
-              label: 'Profile',
-              icon: Icons.person_outline,
-              iconAsset: AppAssets.icon('user-round.svg'),
-            ),
-          ],
-        ) : null),
+        bottomNavigationBar: (widget.showBottomNav
+            ? CustomBottomNavBar(
+                currentIndex: 2,
+                onTap: (index) {
+                  if (index == 3) {
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (_) => const ProgressView()),
+                    );
+                  }
+                },
+                items: [
+                  const BottomNavItem(label: 'Home', icon: Icons.home_outlined),
+                  BottomNavItem(
+                    label: 'Practice',
+                    icon: Icons.forum_outlined,
+                    iconAsset: AppAssets.icon('messages-square.svg'),
+                  ),
+                  BottomNavItem(
+                    label: 'Vocabulary',
+                    icon: Icons.menu_book_outlined,
+                    iconAsset: AppAssets.icon('book-open.svg'),
+                  ),
+                  BottomNavItem(
+                    label: 'Progress',
+                    icon: Icons.bar_chart,
+                    iconAsset: AppAssets.icon('Progress.svg'),
+                  ),
+                  BottomNavItem(
+                    label: 'Profile',
+                    icon: Icons.person_outline,
+                    iconAsset: AppAssets.icon('user-round.svg'),
+                  ),
+                ],
+              )
+            : null),
       ),
     );
   }
@@ -397,22 +496,35 @@ class _VocabularyViewState extends State<VocabularyView> {
               word.example = updated.example;
               word.favorite = updated.isFavorite;
             });
+            _saveWordToFirestore(word);
           },
-          onWordDeleted: () {
+          onWordDeleted: () async {
             setState(() {
               _words.remove(word);
             });
+            if (word.id != null) {
+              try {
+                await VocabularyService.instance.deleteWord(word.id!);
+              } catch (error) {
+                debugPrint('Deleting vocabulary word failed: $error');
+                if (mounted) {
+                  setState(() => _words.insert(0, word));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Could not delete this word. Please try again.')),
+                  );
+                }
+              }
+            }
           },
         ),
       ),
     );
   }
-
-
 }
 
 class _VocabularyWord {
   _VocabularyWord({
+    this.id,
     required this.word,
     required this.phonetic,
     required this.meaning,
@@ -420,9 +532,29 @@ class _VocabularyWord {
     this.favorite = false,
   });
 
+  String? id;
   String word;
   String phonetic;
   String meaning;
   String example;
   bool favorite;
+
+  Map<String, dynamic> toMap() => {
+    'word': word,
+    'phonetic': phonetic,
+    'meaning': meaning,
+    'example': example,
+    'favorite': favorite,
+  };
+
+  factory _VocabularyWord.fromMap(Map<String, dynamic> data) {
+    return _VocabularyWord(
+      id: data['id'] as String?,
+      word: data['word'] as String? ?? '',
+      phonetic: data['phonetic'] as String? ?? '',
+      meaning: data['meaning'] as String? ?? '',
+      example: data['example'] as String? ?? '',
+      favorite: data['favorite'] as bool? ?? false,
+    );
+  }
 }

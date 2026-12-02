@@ -213,7 +213,18 @@ class _ComplaintDetailsBodyState extends State<_ComplaintDetailsBody> {
                                           complaint.relatedResource!,
                                         ),
                                 ),
-                                const SizedBox(height: 22),
+                                if (complaint.status == ComplaintStatus.pending) ...[
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: OutlinedButton.icon(
+                                      onPressed: state.isSubmitting ? null : cubit.startWorking,
+                                      icon: const Icon(Icons.play_arrow),
+                                      label: const Text('Start Working'),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 18),
+                                ],
+                                const SizedBox(height: 4),
                                 Text(
                                   state.replySectionTitle(complaint.firstName),
                                   style: AppTextStyles.detailsSectionTitle,

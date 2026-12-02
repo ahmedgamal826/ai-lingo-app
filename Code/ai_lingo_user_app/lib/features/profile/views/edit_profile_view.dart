@@ -12,6 +12,13 @@ import 'package:ai_lingo_user_app/features/profile/widgets/current_level_chip.da
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../viewmodels/learner_profile_cubit.dart';
+import '../viewmodels/learner_profile_state.dart';
+import '../widgets/profile_components.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_font_sizes.dart';
+import '../../../core/theme/app_colors.dart';
 
 class EditProfileView extends StatefulWidget {
   const EditProfileView({super.key});
@@ -104,109 +111,111 @@ class _EditProfileViewState extends State<EditProfileView> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.primaryLight,
-      body: Column(
-        children: [
-          const AuthAppBar(title: 'Edit Profile'),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // ---------------- Avatar ----------------
-                    Center(
-                      child: Column(
-                        children: [
-                          ProfileAvatar(
-                            initials: profileInitials(_nameController.text),
-                            size: 56,
+  Widget build(BuildContext context) =>
+      BlocBuilder<LearnerProfileCubit, LearnerProfileState>(
+        builder: (context, state) {
+          final p = state.profile;
+          final cubit = context.read<LearnerProfileCubit>();
+          return ProfilePage(
+            title: 'Edit Profile',
+            child: ProfileBody(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Column(
+                      children: [
+                        AvatarCircle(initials: p.avatarInitials, size: 66),
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
                           ),
-                          const SizedBox(height: 9),
-                          GestureDetector(
-                            onTap: () {}, // TODO: pick a photo
-                            child: const CustomText(
-                              text: 'Change Photo',
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryLight,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const SvgAssetIcon(
+                                'trophy',
+                                size: 12,
+                                color: AppColors.primary,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                '${p.level} level',
+                                style: const TextStyle(
+                                  fontSize: AppFontSizes.font9,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {},
+                          child: const Text(
+                            'Change Photo',
+                            style: TextStyle(
+                              fontSize: AppFontSizes.font11,
                               color: AppColors.primary,
-                              maxLines: 1,
                             ),
                           ),
-                          const SizedBox(height: 9),
-                          const CurrentLevelChip(),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // ---------------- Fields ----------------
-                    CustomTextField(
-                      controller: _nameController,
-                      label: 'Full Name',
-                      hint: 'Your full name',
-                      iconAsset: 'assets/icons/user-round.svg',
-                      textInputAction: TextInputAction.next,
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Please enter your name'
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    CustomTextField(
-                      controller: _emailController,
-                      label: 'Email',
-                      hint: 'you@example.com',
-                      iconAsset: 'assets/icons/mail.svg',
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: 16),
-                    CustomTextField(
-                      controller: _universityController,
-                      label: 'University',
-                      hint: 'Your university',
-                      iconAsset: 'assets/icons/graduation-cap.svg',
-                      textInputAction: TextInputAction.done,
-                      helperText:
-                          'Optional · helps personalize your learning journey.',
-                    ),
-                    const SizedBox(height: 32),
-
-                    // ---------------- Buttons ----------------
-                    CustomDarkButton(
-                      text: 'Save Changes',
-                      onTap: _save,
-                      isLoading: _saving,
-                    ),
-                    const SizedBox(height: 12),
-                    GestureDetector(
-                      onTap: () => Navigator.maybePop(context),
-                      child: Container(
-                        height: 50,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: AppColors.white,
-                          borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const CustomText(
-                          text: 'Cancel',
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppDimensions.spaceMd),
+                  ProfileField(
+                    label: 'Full Name',
+                    value: p.fullName,
+                    onChanged: cubit.updateName,
+                  ),
+                  const SizedBox(height: AppDimensions.spaceLg),
+                  ProfileField(
+                    label: 'Email',
+                    value: p.email,
+                    onChanged: cubit.updateEmail,
+                  ),
+                  const SizedBox(height: AppDimensions.spaceLg),
+                  ProfileField(
+                    label: 'University',
+                    value: p.university,
+                    onChanged: cubit.updateUniversity,
+                  ),
+                  const SizedBox(height: 30),
+                  PrimaryButton(
+                    label: 'Save Changes',
+                    onPressed: () {
+                      cubit.saveProfile();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Profile changes saved')),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 42,
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text(
+                        'Cancel',
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: AppFontSizes.font12,
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
+          );
+        },
+      );
 }

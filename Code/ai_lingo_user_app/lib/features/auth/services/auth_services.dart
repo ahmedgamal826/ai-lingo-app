@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:ai_lingo_user_app/features/profile/services/profile_storge.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -60,6 +61,7 @@ class AuthService {
         'This is an admin account. Please use the admin app to log in.',
       );
     }
+    await ProfileStorage.saveUser(appUser); // local copy for the profile
     return appUser;
   }
 
@@ -86,6 +88,16 @@ class AuthService {
     } catch (e) {
       debugPrint('updateDisplayName failed: $e');
     }
+
+    // 2b) Local copy of the profile (SharedPreferences).
+    await ProfileStorage.saveUser(
+      AppUser(
+        uid: user.uid,
+        name: name.trim(),
+        email: email.trim(),
+        role: 'user',
+      ),
+    );
 
     // 3) Profile document: NOT awaited on purpose. If Firestore is not set up
     //    yet (database not created / rules) the write would wait forever and
@@ -132,7 +144,10 @@ class AuthService {
     );
   }
 
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    await ProfileStorage.clear(); // forget the local profile
+    await _auth.signOut();
+  }
 
   /// The logged-in user's profile (for the profile feature), or null.
   Future<AppUser?> currentAppUser() async {

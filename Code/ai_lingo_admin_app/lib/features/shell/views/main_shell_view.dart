@@ -30,7 +30,10 @@ class MainShellView extends StatefulWidget {
       label: AppStrings.navNotifications,
       iconAsset: AppAssets.bell,
     ),
-    BottomNavItem(label: AppStrings.navProfile, iconAsset: AppAssets.userRound),
+    BottomNavItem(
+      label: AppStrings.navProfile,
+      iconAsset: AppAssets.userRound,
+    ),
   ];
 
   @override
@@ -51,6 +54,7 @@ class _MainShellViewState extends State<MainShellView> {
   void _selectTab(int index) {
     if (index == _selectedIndex) return;
     if (index < 0 || index >= _pages.length) return;
+
     setState(() => _selectedIndex = index);
   }
 

@@ -92,6 +92,13 @@ class MockComplaintsService implements ComplaintsService {
   }
 
   @override
+  Future<void> updateStatus(String complaintId, ComplaintStatus status) async {
+    final index = _seed.indexWhere((item) => item.id == complaintId);
+    if (index < 0) throw StateError('Complaint $complaintId was not found.');
+    _seed[index] = _seed[index].copyWith(status: status);
+  }
+
+  @override
   Future<ComplaintItem> submitReply(ComplaintReplyRequest request) async {
     await Future<void>.delayed(latency);
     final index = _seed.indexWhere((item) => item.id == request.complaintId);

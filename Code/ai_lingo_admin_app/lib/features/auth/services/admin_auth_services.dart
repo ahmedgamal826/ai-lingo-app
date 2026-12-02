@@ -13,11 +13,17 @@ class AuthException implements Exception {
 }
 
 /// ADMIN app only (ai_lingo_admin_app).
-/// Uses the SAME Firebase project as the learner app. An account can log in
-/// here only if its Firestore document has  users/{uid}.role == "admin".
+///
+/// The dashboard accepts ONE account only: [adminEmail].
+/// Two checks must pass:
+///   1) the signed-in email is exactly [adminEmail];
+///   2) a document with that email exists in the Firestore "admin" collection.
 class AdminAuthService {
   AdminAuthService._();
   static final AdminAuthService instance = AdminAuthService._();
+
+  /// The ONLY account allowed into the dashboard.
+  static const String adminEmail = 'newadmin@gmail.com';
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -26,6 +32,10 @@ class AdminAuthService {
 
   User? get currentUser => _auth.currentUser;
 
+  bool _isAdminEmail(String? email) =>
+      email?.trim().toLowerCase() == adminEmail;
+
+  // ---------------------------------------------------------------- Login
   Future<void> signIn({required String email, required String password}) async {
     final credential = await _guard(
       () => _auth.signInWithEmailAndPassword(
@@ -34,26 +44,61 @@ class AdminAuthService {
       ),
     );
 
-    final String? role;
+    // 1) Only this email gets in, whatever the account/password is.
+    if (!_isAdminEmail(credential.user?.email)) {
+      await _auth.signOut();
+      throw const AuthException('This account does not have admin access.');
+    }
+
+    // 2) It must also be listed in Firestore.
+    final bool listed;
     try {
-      final doc = await _guard(
-        () => _db.collection('users').doc(credential.user!.uid).get(),
-      );
-      role = doc.data()?['role'] as String?;
+      listed = await _isListedInFirestore();
     } on AuthException {
       await _auth.signOut();
       rethrow;
     }
-
-    if (role != 'admin') {
+    if (!listed) {
       await _auth.signOut();
-      throw const AuthException('This account does not have admin access.');
+      throw const AuthException(
+        'This account is not listed as an admin in Firestore.',
+      );
+    }
+  }
+
+  /// true only when the logged-in user passes both checks.
+  /// Use it on app start, before opening the dashboard.
+  Future<bool> isCurrentUserAdmin() async {
+    final user = _auth.currentUser;
+    if (user == null) return false;
+
+    if (!_isAdminEmail(user.email)) {
+      await _auth.signOut();
+      return false;
+    }
+    try {
+      final listed = await _isListedInFirestore();
+      if (!listed) await _auth.signOut();
+      return listed;
+    } on AuthException {
+      return false; // could not verify (offline ...) -> stay out
     }
   }
 
   Future<void> signOut() => _auth.signOut();
 
   // --------------------------------------------------------------- Helpers
+  Future<bool> _isListedInFirestore() async {
+    final snapshot = await _guard(
+      () => _db
+          .collection('admin')
+          .where('email', isEqualTo: adminEmail)
+          .limit(1)
+          .get(),
+    );
+    return snapshot.docs.isNotEmpty;
+  }
+
   Future<T> _guard<T>(Future<T> Function() action) async {
     try {
       return await action().timeout(_timeout);

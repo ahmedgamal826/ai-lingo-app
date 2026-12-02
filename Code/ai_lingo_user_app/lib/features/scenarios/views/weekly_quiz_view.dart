@@ -18,14 +18,16 @@ import '../widgets/quiz_answer_option.dart';
 
 /// Weekly Quiz In Progress screen (Figma node 6:77712).
 class WeeklyQuizView extends StatelessWidget {
-  const WeeklyQuizView({super.key, this.config});
+  const WeeklyQuizView({super.key, this.config, this.userName = 'Learner'});
 
   final QuizSessionConfig? config;
+  final String userName;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => WeeklyQuizCubit(config: config),
+      create: (_) =>
+          WeeklyQuizCubit(config: config, userName: userName, rank: null),
       child: const _WeeklyQuizViewBody(),
     );
   }

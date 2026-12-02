@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'viewmodels/learner_profile_cubit.dart';
 import 'viewmodels/user_complaints_cubit.dart';
-import 'views/profile_view.dart';
+import 'views/learner_profile_view.dart';
 import 'views/edit_profile_view.dart';
 import 'views/learning_preferences_view.dart';
 import 'views/settings_view.dart';
@@ -19,8 +19,13 @@ class ProfileFeatureProvider extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) =>
-      BlocProvider(create: (_) => LearnerProfileCubit(), child: child);
+  Widget build(BuildContext context) => MultiBlocProvider(
+    providers: [
+      BlocProvider(create: (_) => LearnerProfileCubit()),
+      BlocProvider(create: (_) => UserComplaintsCubit()),
+    ],
+    child: child,
+  );
 }
 
 /// Merge these entries into the routes map of the existing MaterialApp.

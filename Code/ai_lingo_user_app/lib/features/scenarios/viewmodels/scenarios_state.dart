@@ -5,6 +5,8 @@ import '../models/quiz_result_models.dart';
 import '../models/scenario_models.dart';
 import '../models/weekly_test_models.dart';
 
+enum WeeklyLoadStatus { loading, ready, empty, error }
+
 class ScenariosState {
   const ScenariosState({
     required this.selectedTab,
@@ -14,12 +16,14 @@ class ScenariosState {
     required this.now,
     this.selectedNavIndex = 1,
     this.latestAttempt,
+    this.weeklyLoad = WeeklyLoadStatus.loading,
   });
 
-  /// Mock statuses: [mockStatus] selects Locked / Active / Closed window.
+  /// [mockStatus] only builds placeholder data. The real weekly test is
+  /// loaded from Firestore by the cubit and replaces it.
   factory ScenariosState.initial({
     DateTime? now,
-    WeeklyTestStatus mockStatus = WeeklyTestStatus.closed,
+    WeeklyTestStatus mockStatus = WeeklyTestStatus.locked,
   }) {
     final clock = now ?? DateTime.now();
     late final DateTime opensAt;
@@ -43,7 +47,7 @@ class ScenariosState {
     final closedBody = demoAttempt == null
         ? AppStrings.weeklyTestClosedMessageBody
         : 'You scored ${demoAttempt.displayScore}/${demoAttempt.maxScore} '
-              'and earned ${demoAttempt.earnedPoints} points.';
+        'and earned ${demoAttempt.earnedPoints} points.';
 
     return ScenariosState(
       selectedTab: PracticeTab.scenarios,
@@ -130,6 +134,7 @@ class ScenariosState {
   final DateTime now;
   final int selectedNavIndex;
   final QuizAttemptResult? latestAttempt;
+  final WeeklyLoadStatus weeklyLoad;
 
   bool get isScenariosTab => selectedTab == PracticeTab.scenarios;
 
@@ -171,6 +176,7 @@ class ScenariosState {
     DateTime? now,
     int? selectedNavIndex,
     QuizAttemptResult? latestAttempt,
+    WeeklyLoadStatus? weeklyLoad,
   }) {
     return ScenariosState(
       selectedTab: selectedTab ?? this.selectedTab,
@@ -180,6 +186,7 @@ class ScenariosState {
       now: now ?? this.now,
       selectedNavIndex: selectedNavIndex ?? this.selectedNavIndex,
       latestAttempt: latestAttempt ?? this.latestAttempt,
+      weeklyLoad: weeklyLoad ?? this.weeklyLoad,
     );
   }
 }

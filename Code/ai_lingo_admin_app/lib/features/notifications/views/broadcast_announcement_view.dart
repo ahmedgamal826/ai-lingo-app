@@ -4,7 +4,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_dimensions.dart';
 import '../widgets_core/custom_button.dart';
 import '../widgets_core/custom_card.dart';
 import '../widgets_core/custom_drop_down_menu.dart';
@@ -20,10 +19,8 @@ class BroadcastAnnouncementView extends StatefulWidget {
 }
 
 class _BroadcastAnnouncementViewState extends State<BroadcastAnnouncementView> {
-  final _titleController = TextEditingController(text: 'Practice more. Grow together.');
-  final _messageController = TextEditingController(
-    text: 'Join the Week 46 English challenge. Your next conversation starts with confidence.',
-  );
+  final _titleController = TextEditingController();
+  final _messageController = TextEditingController();
   String _category = 'Announcement';
   String _priority = 'Important';
 
@@ -35,27 +32,34 @@ class _BroadcastAnnouncementViewState extends State<BroadcastAnnouncementView> {
   }
 
   OutlineInputBorder _border(Color color) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12.r),
-        borderSide: BorderSide(color: color, width: 1),
-      );
+    borderRadius: BorderRadius.circular(12.r),
+    borderSide: BorderSide(color: color, width: 1),
+  );
 
   InputDecoration _fieldDecoration({String? hint}) => InputDecoration(
-        hintText: hint,
-        filled: true,
-        fillColor: AppColors.white,
-        contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 12.h),
-        border: _border(AppColors.indicatorInactive),
-        enabledBorder: _border(AppColors.indicatorInactive),
-        focusedBorder: _border(AppColors.primary),
-      );
+    hintText: hint,
+    hintStyle: TextStyle(fontSize: 12.sp, color: AppColors.textSecondary),
+    filled: true,
+    fillColor: AppColors.white,
+    contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 12.h),
+    border: _border(AppColors.indicatorInactive),
+    enabledBorder: _border(AppColors.indicatorInactive),
+    focusedBorder: _border(AppColors.primary),
+  );
 
   Widget _fieldLabel(String label) => CustomText(
-        text: label,
-        fontSize: 12.sp,
-        fontWeight: FontWeight.w600,
-        color: AppColors.textPrimary,
-        padding: EdgeInsets.only(bottom: 7.h),
-      );
+    text: label,
+    fontSize: 12.sp,
+    fontWeight: FontWeight.w600,
+    color: AppColors.textPrimary,
+    padding: EdgeInsets.only(bottom: 7.h),
+  );
+
+  void _toast(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +79,11 @@ class _BroadcastAnnouncementViewState extends State<BroadcastAnnouncementView> {
                     borderRadius: BorderRadius.circular(24.r),
                     child: Padding(
                       padding: EdgeInsets.all(6.w),
-                      child: Icon(Icons.arrow_back, size: 20.w, color: AppColors.textPrimary),
+                      child: Icon(
+                        Icons.arrow_back,
+                        size: 20.w,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                   ),
                   SizedBox(width: 8.w),
@@ -95,7 +103,10 @@ class _BroadcastAnnouncementViewState extends State<BroadcastAnnouncementView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 10.w,
+                        vertical: 6.h,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.purpleLight,
                         borderRadius: BorderRadius.circular(8.r),
@@ -109,7 +120,7 @@ class _BroadcastAnnouncementViewState extends State<BroadcastAnnouncementView> {
                     ),
                     SizedBox(height: 12.h),
                     CustomText(
-                      text: 'A little encouragement goes\\na long way.',
+                      text: 'A little encouragement goes\na long way.',
                       fontSize: 20.sp,
                       fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,
@@ -119,14 +130,25 @@ class _BroadcastAnnouncementViewState extends State<BroadcastAnnouncementView> {
                     _fieldLabel('Title'),
                     TextFormField(
                       controller: _titleController,
-                      style: TextStyle(fontSize: 12.sp, color: AppColors.textPrimary),
-                      decoration: _fieldDecoration(),
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        color: AppColors.textPrimary,
+                      ),
+                      decoration: _fieldDecoration(
+                        hint: 'e.g. Practice more. Grow together.',
+                      ),
                     ),
                     SizedBox(height: 18.h),
                     CustomDropDownMenu<String>(
-                      items: const ['Announcement', 'Challenge', 'Update', 'Reminder'],
+                      items: const [
+                        'Announcement',
+                        'Challenge',
+                        'Update',
+                        'Reminder',
+                      ],
                       value: _category,
-                      onChanged: (value) => setState(() => _category = value ?? _category),
+                      onChanged: (value) =>
+                          setState(() => _category = value ?? _category),
                       itemLabel: (item) => item,
                       label: 'Category',
                     ),
@@ -136,14 +158,21 @@ class _BroadcastAnnouncementViewState extends State<BroadcastAnnouncementView> {
                       controller: _messageController,
                       minLines: 3,
                       maxLines: 4,
-                      style: TextStyle(fontSize: 12.sp, color: AppColors.textPrimary, height: 1.4),
-                      decoration: _fieldDecoration(),
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        color: AppColors.textPrimary,
+                        height: 1.4,
+                      ),
+                      decoration: _fieldDecoration(
+                        hint: 'Write the message your learners will see.',
+                      ),
                     ),
                     SizedBox(height: 18.h),
                     CustomDropDownMenu<String>(
                       items: const ['Important', 'Normal', 'Low'],
                       value: _priority,
-                      onChanged: (value) => setState(() => _priority = value ?? _priority),
+                      onChanged: (value) =>
+                          setState(() => _priority = value ?? _priority),
                       itemLabel: (item) => item,
                       label: 'Priority',
                     ),
@@ -160,7 +189,10 @@ class _BroadcastAnnouncementViewState extends State<BroadcastAnnouncementView> {
                             AppAssets.icon('users-round.svg'),
                             width: 17.w,
                             height: 17.w,
-                            colorFilter: const ColorFilter.mode(AppColors.primary, BlendMode.srcIn),
+                            colorFilter: const ColorFilter.mode(
+                              AppColors.primary,
+                              BlendMode.srcIn,
+                            ),
                           ),
                           SizedBox(width: 10.w),
                           Expanded(
@@ -168,14 +200,15 @@ class _BroadcastAnnouncementViewState extends State<BroadcastAnnouncementView> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 CustomText(
-                                  text: 'All learners ┬╖ 1,248 recipients',
+                                  text: 'All learners',
                                   fontSize: 10.5.sp,
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.textPrimary,
                                 ),
                                 SizedBox(height: 4.h),
                                 CustomText(
-                                  text: 'This announcement will appear in every learnerΓÇÖs notifications.',
+                                  text:
+                                  'This announcement will be published for all learners in the app.',
                                   fontSize: 9.sp,
                                   color: AppColors.textSecondary,
                                   maxLines: 2,
@@ -207,11 +240,22 @@ class _BroadcastAnnouncementViewState extends State<BroadcastAnnouncementView> {
   }
 
   void _showPreview() {
+    final title = _titleController.text.trim();
+    final message = _messageController.text.trim();
+
+    if (title.isEmpty) {
+      _toast('Enter the announcement title.');
+      return;
+    }
+    if (message.isEmpty) {
+      _toast('Write the announcement message.');
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => PreviewAnnouncementView(
-          title: _titleController.text,
-          message: _messageController.text,
+          title: title,
+          message: message,
           category: _category,
           priority: _priority,
         ),
