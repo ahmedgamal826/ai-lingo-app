@@ -166,36 +166,39 @@ class _ScenariosViewBody extends StatelessWidget {
             subtitleStyle: AppTextStyles.pageSubtitle,
             height: AppDimensions.appBarHeightLg,
           ),
-          body: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppDimensions.screenPadding,
-              AppDimensions.screenPadding,
-              AppDimensions.screenPadding,
-              AppDimensions.spaceXl,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                CustomSegmentedTabs(
-                  items: ScenariosView._tabs,
-                  selectedId: state.isScenariosTab
-                      ? 'scenarios'
-                      : 'weekly_test',
-                  onChanged: (id) {
-                    context.read<ScenariosCubit>().selectTab(
-                      id == 'weekly_test'
-                          ? PracticeTab.weeklyTest
-                          : PracticeTab.scenarios,
-                    );
-                  },
-                ),
-                const SizedBox(height: AppDimensions.spaceMd),
-                Expanded(
-                  child: state.isScenariosTab
-                      ? _ScenariosTabContent(state: state)
-                      : _weeklyContent(context, state),
-                ),
-              ],
+          body: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.screenPadding,
+                AppDimensions.screenPadding,
+                AppDimensions.screenPadding,
+                AppDimensions.spaceMd,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CustomSegmentedTabs(
+                    items: ScenariosView._tabs,
+                    selectedId: state.isScenariosTab
+                        ? 'scenarios'
+                        : 'weekly_test',
+                    onChanged: (id) {
+                      context.read<ScenariosCubit>().selectTab(
+                        id == 'weekly_test'
+                            ? PracticeTab.weeklyTest
+                            : PracticeTab.scenarios,
+                      );
+                    },
+                  ),
+                  const SizedBox(height: AppDimensions.spaceMd),
+                  Expanded(
+                    child: state.isScenariosTab
+                        ? _ScenariosTabContent(state: state)
+                        : _weeklyContent(context, state),
+                  ),
+                ],
+              ),
             ),
           ),
           bottomNavigationBar: showBottomNav

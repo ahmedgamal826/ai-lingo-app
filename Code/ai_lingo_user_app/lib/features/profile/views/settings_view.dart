@@ -3,9 +3,9 @@ import 'package:ai_lingo_user_app/features/auth/widgets/custom_app_bar.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_card.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_text.dart';
 import 'package:ai_lingo_user_app/features/profile/services/settings_storage.dart';
+import 'package:ai_lingo_user_app/features/profile/views/legal_document_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Google Drive PDFs opened in the browser / Drive app.
 class LegalLinks {
@@ -83,19 +83,12 @@ void _showAbout(BuildContext context) {
   );
 }
 
-Future<void> _openPdf(BuildContext context, String url, String label) async {
-  final messenger = ScaffoldMessenger.of(context);
-  final uri = Uri.tryParse(url.trim());
-  if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http')) {
-    messenger.showSnackBar(SnackBar(content: Text('$label link is invalid.')));
-    return;
-  }
-  final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-  if (!opened) {
-    messenger.showSnackBar(
-      SnackBar(content: Text('Could not open $label PDF.')),
-    );
-  }
+void _openPdf(BuildContext context, String url, String label) {
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => LegalDocumentView(title: label, url: url),
+    ),
+  );
 }
 
 class SettingsView extends StatefulWidget {

@@ -71,18 +71,28 @@ class WeeklyTestPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        WeeklyTestStatusCard(
-          status: status,
-          title: info.title,
-          description: info.description,
-          countdown: countdown,
-          endedAtLabel: info.endedAtLabel,
+        Expanded(
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                WeeklyTestStatusCard(
+                  status: status,
+                  title: info.title,
+                  description: info.description,
+                  countdown: countdown,
+                  endedAtLabel: info.endedAtLabel,
+                ),
+                const SizedBox(height: AppDimensions.spaceMd),
+                WeeklyTestInformationCard(rows: _rows),
+                const SizedBox(height: AppDimensions.spaceMd),
+                WeeklyTestMessageCard(message: _message),
+                const SizedBox(height: AppDimensions.spaceMd),
+              ],
+            ),
+          ),
         ),
-        const SizedBox(height: AppDimensions.spaceMd),
-        WeeklyTestInformationCard(rows: _rows),
-        const SizedBox(height: AppDimensions.spaceMd),
-        WeeklyTestMessageCard(message: _message),
-        const Spacer(),
         CustomButton(
           title: _buttonLabel,
           isEnabled: _isButtonEnabled,
