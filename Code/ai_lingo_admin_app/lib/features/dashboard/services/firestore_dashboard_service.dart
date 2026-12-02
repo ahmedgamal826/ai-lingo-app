@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/dashboard_models.dart';
 import 'dashboard_service.dart';
@@ -20,7 +21,15 @@ class FirestoreDashboardService implements DashboardService {
 
   @override
   Future<DashboardData> load() async {
-    final base = await _local.load();
+    // Never throw to the cubit: a prefs/Firestore blip must not blank the UI.
+    DashboardData base;
+    try {
+      base = await _local.load();
+    } catch (error, stack) {
+      debugPrint('Dashboard local load failed: $error');
+      debugPrintStack(stackTrace: stack);
+      base = DashboardData.initial();
+    }
 
     var totalUsers = base.totalUsers;
     var newUsers = base.newUsersThisWeek;
@@ -38,8 +47,9 @@ class FirestoreDashboardService implements DashboardService {
           .count()
           .get();
       newUsers = recent.count ?? 0;
-    } catch (_) {
-      // Keep the local values if Firestore is unreachable.
+    } catch (error) {
+      // Keep the local values if Firestore is unreachable / denied / no index.
+      debugPrint('Dashboard Firestore stats skipped: $error');
     }
 
     return base.copyWith(

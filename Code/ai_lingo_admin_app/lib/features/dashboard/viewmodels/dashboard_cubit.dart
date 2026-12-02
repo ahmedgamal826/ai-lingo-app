@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../models/dashboard_models.dart';
@@ -18,7 +19,9 @@ class DashboardCubit extends Cubit<DashboardState> {
       final data = await _service.load();
       if (isClosed) return;
       emit(DashboardState(status: DashboardStatus.success, data: data));
-    } catch (_) {
+    } catch (error, stack) {
+      debugPrint('DashboardCubit.load failed: $error');
+      debugPrintStack(stackTrace: stack);
       if (isClosed) return;
       emit(
         DashboardState(

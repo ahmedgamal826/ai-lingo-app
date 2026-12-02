@@ -1,11 +1,10 @@
 import 'package:ai_lingo_admin_app/core/theme/app_colors.dart';
-import 'package:ai_lingo_admin_app/features/auth/widgets/custom_app_bar.dart';
 import 'package:ai_lingo_admin_app/features/auth/widgets/custom_button.dart';
 import 'package:ai_lingo_admin_app/features/auth/widgets/custom_dialog.dart';
 import 'package:ai_lingo_admin_app/features/auth/widgets/custom_text.dart';
 import 'package:ai_lingo_admin_app/features/auth/widgets/custom_text_field.dart';
 import 'package:ai_lingo_admin_app/features/profile/services/admin_profile_service.dart';
-import 'package:ai_lingo_admin_app/features/profile/views/admin_profile_view.dart';
+import 'package:ai_lingo_admin_app/features/profile/widgets/profile_page_chrome.dart';
 import 'package:flutter/material.dart';
 
 class AdminEditProfileView extends StatefulWidget {
@@ -27,7 +26,7 @@ class _AdminEditProfileViewState extends State<AdminEditProfileView> {
   @override
   void initState() {
     super.initState();
-    _name.addListener(() => setState(() {})); // live initials
+    _name.addListener(() => setState(() {}));
   }
 
   @override
@@ -53,7 +52,7 @@ class _AdminEditProfileViewState extends State<AdminEditProfileView> {
           context,
           title: 'Could not save',
           message:
-              'Could not reach the server. Check your connection and try again.',
+              'Could not update your name. Check your connection and try again.',
         );
       }
     } finally {
@@ -61,108 +60,121 @@ class _AdminEditProfileViewState extends State<AdminEditProfileView> {
     }
   }
 
+  void _onChangePhoto() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Profile photo uploads are not available yet. '
+          'Your avatar uses your initials.',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final initials = AdminProfile(
-      ref: widget.profile.ref,
       name: _name.text,
       email: widget.profile.email,
+      ref: widget.profile.ref,
     ).initials;
 
     return Scaffold(
-      backgroundColor: AppColors.primaryLight,
-      body: Column(
-        children: [
-          const AuthAppBar(title: 'Edit Profile'),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Column(
-                        children: [
-                          AdminAvatar(initials: initials, size: 56),
-                          const SizedBox(height: 9),
-                          GestureDetector(
-                            onTap: () {}, // TODO: pick a photo
-                            child: const CustomText(
-                              text: 'Change Photo',
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.primary,
-                              maxLines: 1,
+      body: ProfileBackdrop(
+        child: Column(
+          children: [
+            const ProfileHeaderBar(title: 'Edit Profile', showBack: true),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ProfileHeroBanner(
+                        child: Column(
+                          children: [
+                            AdminAvatar(initials: initials, size: 78),
+                            const SizedBox(height: 12),
+                            Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                onTap: _onChangePhoto,
+                                borderRadius: BorderRadius.circular(10),
+                                child: const Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  child: CustomText(
+                                    text: 'Change Photo',
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary,
+                                    maxLines: 1,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 9),
-                          const AdminRoleBadge(),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    CustomTextField(
-                      controller: _name,
-                      label: 'Full Name',
-                      iconAsset: 'assets/icons/user-round.svg',
-                      textInputAction: TextInputAction.done,
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Please enter your name'
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Email and role are managed by the system, not editable.
-                    IgnorePointer(
-                      child: CustomTextField(
-                        controller: _email,
-                        label: 'Email',
-                        iconAsset: 'assets/icons/mail.svg',
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    IgnorePointer(
-                      child: CustomTextField(
-                        controller: _role,
-                        label: 'Role',
-                        iconAsset: 'assets/icons/shield-check.svg',
-                        helperText: 'Your role is managed by the system owner.',
-                      ),
-                    ),
-                    const SizedBox(height: 56),
-
-                    CustomDarkButton(
-                      text: 'Save Changes',
-                      onTap: _save,
-                      isLoading: _saving,
-                    ),
-                    const SizedBox(height: 12),
-                    GestureDetector(
-                      onTap: () => Navigator.maybePop(context),
-                      child: Container(
-                        height: 50,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: AppColors.white,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const CustomText(
-                          text: 'Cancel',
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
+                            const SizedBox(height: 8),
+                            const AdminRoleBadge(),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 18),
+                      ProfileSurfaceCard(
+                        child: Column(
+                          children: [
+                            CustomTextField(
+                              controller: _name,
+                              label: 'Full Name',
+                              iconAsset: 'assets/icons/user-round.svg',
+                              textInputAction: TextInputAction.done,
+                              validator: (v) =>
+                                  (v == null || v.trim().isEmpty)
+                                  ? 'Please enter your name'
+                                  : null,
+                            ),
+                            const SizedBox(height: 16),
+                            CustomTextField(
+                              controller: _email,
+                              label: 'Email',
+                              iconAsset: 'assets/icons/mail.svg',
+                              readOnly: true,
+                              helperText:
+                                  'Email is tied to your sign-in account.',
+                            ),
+                            const SizedBox(height: 16),
+                            CustomTextField(
+                              controller: _role,
+                              label: 'Role',
+                              iconAsset: 'assets/icons/shield-check.svg',
+                              readOnly: true,
+                              helperText:
+                                  'Your role is managed by the system owner.',
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 28),
+                      CustomDarkButton(
+                        text: 'Save Changes',
+                        onTap: _save,
+                        isLoading: _saving,
+                      ),
+                      const SizedBox(height: 12),
+                      CustomLightButton(
+                        text: 'Cancel',
+                        onTap: () => Navigator.maybePop(context),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

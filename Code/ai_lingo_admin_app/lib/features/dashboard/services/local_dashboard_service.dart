@@ -15,17 +15,23 @@ class LocalDashboardService implements DashboardService {
 
   @override
   Future<DashboardData> load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key);
-    if (raw != null) {
-      try {
-        return DashboardData.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-      } catch (_) {
-        // Corrupted value: fall through and start again from the defaults.
-      }
-    }
     final seed = DashboardData.initial();
-    await prefs.setString(_key, jsonEncode(seed.toJson()));
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_key);
+      if (raw != null) {
+        try {
+          return DashboardData.fromJson(
+            jsonDecode(raw) as Map<String, dynamic>,
+          );
+        } catch (_) {
+          // Corrupted value: fall through and reseed.
+        }
+      }
+      await prefs.setString(_key, jsonEncode(seed.toJson()));
+    } catch (_) {
+      // Prefs unavailable (plugin/channel): still show the dashboard.
+    }
     return seed;
   }
 

@@ -18,6 +18,7 @@ class CustomTextField extends StatefulWidget {
     this.iconAsset,
     this.helperText,
     this.obscureText = false,
+    this.readOnly = false,
     this.keyboardType,
     this.textInputAction,
     this.validator,
@@ -31,6 +32,7 @@ class CustomTextField extends StatefulWidget {
   final String? iconAsset;
   final String? helperText;
   final bool obscureText;
+  final bool readOnly;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final String? Function(String?)? validator;
@@ -99,6 +101,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
         TextFormField(
           controller: widget.controller,
           obscureText: _obscure,
+          readOnly: widget.readOnly,
           keyboardType: widget.keyboardType,
           textInputAction: widget.textInputAction,
           validator: widget.validator,
@@ -106,7 +109,12 @@ class _CustomTextFieldState extends State<CustomTextField> {
           onFieldSubmitted: widget.onSubmitted == null
               ? null
               : (_) => widget.onSubmitted!(),
-          style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+          style: TextStyle(
+            fontSize: 13,
+            color: widget.readOnly
+                ? AppColors.textSecondary
+                : AppColors.textPrimary,
+          ),
           decoration: InputDecoration(
             hintText: widget.hint,
             hintStyle: const TextStyle(
@@ -114,7 +122,9 @@ class _CustomTextFieldState extends State<CustomTextField> {
               color: AppColors.textSecondary,
             ),
             filled: true,
-            fillColor: AppColors.white,
+            fillColor: widget.readOnly
+                ? AppColors.primaryLight
+                : AppColors.white,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 14,
               vertical: 16,

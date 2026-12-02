@@ -92,11 +92,16 @@ class AdminAuthService {
     }
     try {
       final listed = await _isListedInFirestore(email);
-      if (!listed) await _auth.signOut();
-      return listed;
+      if (!listed) {
+        await _auth.signOut();
+        return false;
+      }
+      return true;
     } on AuthException catch (error) {
-      debugPrint('Admin verification failed: $error');
-      return false; // could not verify (offline ...) -> stay out
+      // Keep the local Firebase session on transient network/Firestore errors
+      // so a cold restart does not bounce an allowlisted admin to login.
+      debugPrint('Admin verification deferred (keeping session): $error');
+      return true;
     }
   }
 

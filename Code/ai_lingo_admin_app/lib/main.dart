@@ -1,5 +1,5 @@
 import 'package:ai_lingo_admin_app/core/theme/app_colors.dart';
-import 'package:ai_lingo_admin_app/features/auth/views/login_view.dart';
+import 'package:ai_lingo_admin_app/features/auth/views/auth_gate_view.dart';
 import 'package:ai_lingo_admin_app/firebase_options.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -80,7 +80,7 @@ class MyApp extends StatelessWidget {
           },
         );
       },
-      child: const LoginScreen(),
+      child: const AdminAuthGate(),
     );
   }
 }
