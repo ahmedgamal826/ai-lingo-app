@@ -6,6 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../leaderboard/views/leaderboard_view.dart';
+import '../../profile/services/profile_storge.dart';
 import '../../scenarios/views/ai_conversation_view.dart';
 import '../core/widgets/custom_app_bar.dart';
 import '../core/widgets/custom_bottom_nav_bar.dart';
@@ -31,7 +32,10 @@ class HomeView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => HomeCubit(),
+      create: (_) {
+        ProfileStorage.loadLevel(); // reads the saved level for the header
+        return HomeCubit();
+      },
       child: _HomeViewBody(showBottomNav: showBottomNav),
     );
   }
@@ -56,9 +60,7 @@ class _HomeViewBody extends StatelessWidget {
 
   Future<void> _openLeaderboard(BuildContext context) async {
     final tab = await Navigator.of(context).push<int>(
-      MaterialPageRoute<int>(
-        builder: (_) => const LeaderboardView(),
-      ),
+      MaterialPageRoute<int>(builder: (_) => const LeaderboardView()),
     );
     if (!context.mounted || tab == null) return;
     MainShellController.maybeOf(context)?.selectTab(tab);
@@ -123,14 +125,21 @@ class _HomeViewBody extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    LearnerOverviewHeader(
-                      initials: state.userInitials,
-                      greeting: state.greeting,
-                      levelLabel: state.levelLabel,
-                      rankLabel: state.rankLabel,
-                      unreadCount: state.unreadCount,
-                      onNotificationsTap: () => _openNotifications(context),
-                      onLeaderboardTap: () => _openLeaderboard(context),
+                    // The level the learner chose (SharedPreferences); it updates
+                    // by itself when the level is changed in Learning Preferences.
+                    ValueListenableBuilder<SavedLevel?>(
+                      valueListenable: ProfileStorage.level,
+                      builder: (context, level, _) => LearnerOverviewHeader(
+                        initials: state.userInitials,
+                        greeting: state.greeting,
+                        levelLabel: level == null
+                            ? state.levelLabel
+                            : '${level.code} · ${level.title}',
+                        rankLabel: state.rankLabel,
+                        unreadCount: state.unreadCount,
+                        onNotificationsTap: () => _openNotifications(context),
+                        onLeaderboardTap: () => _openLeaderboard(context),
+                      ),
                     ),
                     SizedBox(height: sectionGap),
                     DailyMomentumCard(
