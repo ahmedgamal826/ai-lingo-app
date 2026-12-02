@@ -2,23 +2,47 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../core/constants/app_assets.dart';
-import '../../../core/constants/app_strings.dart';
-import '../data/mock_quiz_result.dart';
 import '../models/quiz_result_models.dart';
 import '../models/scenario_models.dart';
 import '../models/weekly_test_models.dart';
+import '../services/firestore_weekly_test_service.dart';
 import 'scenarios_state.dart';
 
 /// ViewModel for the Practice Scenarios / Weekly Test feature.
 class ScenariosCubit extends Cubit<ScenariosState> {
-  ScenariosCubit() : super(ScenariosState.initial()) {
+  ScenariosCubit({FirestoreWeeklyTestService? service})
+      : _service = service ?? FirestoreWeeklyTestService.instance,
+        super(ScenariosState.initial()) {
     _startTicker();
+    loadWeeklyTest();
   }
 
+  final FirestoreWeeklyTestService _service;
   Timer? _ticker;
   bool _isStartingQuiz = false;
   bool _isOpeningResults = false;
+
+  Future<void> loadWeeklyTest() async {
+    emit(state.copyWith(weeklyLoad: WeeklyLoadStatus.loading));
+    try {
+      await _service.load();
+      if (isClosed) return;
+      if (!_service.isLoaded) {
+        emit(state.copyWith(weeklyLoad: WeeklyLoadStatus.empty));
+        return;
+      }
+      emit(
+        state.copyWith(
+          weeklyTest: _service.buildInfo(DateTime.now()),
+          latestAttempt: _service.currentUserAttempt,
+          weeklyLoad: WeeklyLoadStatus.ready,
+        ),
+      );
+    } catch (_) {
+      if (isClosed) return;
+      emit(state.copyWith(weeklyLoad: WeeklyLoadStatus.error));
+    }
+  }
 
   void selectTab(PracticeTab tab) {
     if (tab == state.selectedTab) return;
@@ -31,7 +55,9 @@ class ScenariosCubit extends Cubit<ScenariosState> {
   }
 
   bool get canStartWeeklyTest =>
-      !_isStartingQuiz && state.weeklyTestStatus == WeeklyTestStatus.active;
+      !_isStartingQuiz &&
+          state.weeklyLoad == WeeklyLoadStatus.ready &&
+          state.weeklyTestStatus == WeeklyTestStatus.active;
 
   bool beginWeeklyTestSession() {
     if (!canStartWeeklyTest) return false;
@@ -45,8 +71,8 @@ class ScenariosCubit extends Cubit<ScenariosState> {
 
   bool get canOpenWeeklyResults =>
       !_isOpeningResults &&
-      state.weeklyTestStatus == WeeklyTestStatus.closed &&
-      resolveAttemptResult() != null;
+          state.weeklyTestStatus == WeeklyTestStatus.closed &&
+          resolveAttemptResult() != null;
 
   bool beginWeeklyResultsSession() {
     if (!canOpenWeeklyResults) return false;
@@ -58,28 +84,18 @@ class ScenariosCubit extends Cubit<ScenariosState> {
     _isOpeningResults = false;
   }
 
-  /// Prefers the real completed attempt; falls back to scored demo data.
-  QuizAttemptResult? resolveAttemptResult() {
-    if (state.latestAttempt != null) return state.latestAttempt;
-    if (state.weeklyTestStatus != WeeklyTestStatus.closed) return null;
-    return MockQuizResult.buildDemo();
-  }
+  /// The learner's real attempt, or null when there is none.
+  QuizAttemptResult? resolveAttemptResult() => state.latestAttempt;
 
-  void saveAttemptResult(QuizAttemptResult result) {
-    final closedBody =
-        'You scored ${result.displayScore}/${result.maxScore} '
-        'and earned ${result.earnedPoints} points.';
+  /// Saves the attempt in Firestore, then shows the Closed state.
+  /// Throws when Firestore rejects it, so the screen can show an error.
+  Future<void> saveAttemptResult(QuizAttemptResult result) async {
+    await _service.saveAttempt(result);
+    if (isClosed) return;
     emit(
       state.copyWith(
         latestAttempt: result,
-        weeklyTest: state.weeklyTest.copyWith(
-          closedMessage: WeeklyTestMessage(
-            iconAsset: AppAssets.trophy,
-            title: AppStrings.weeklyTestClosedMessageTitle,
-            body: closedBody,
-          ),
-          closesAt: DateTime.now().subtract(const Duration(seconds: 1)),
-        ),
+        weeklyTest: _service.buildInfo(DateTime.now()),
       ),
     );
   }

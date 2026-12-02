@@ -89,7 +89,7 @@ class WeeklyQuizCubit extends Cubit<WeeklyQuizState> {
       attemptNumber: 1,
       maxAttempts: 1,
       rank: rank,
-      earnedPointsOverride: state.config.totalPoints,
+
     );
     emit(state.copyWith(status: status, result: result));
   }
