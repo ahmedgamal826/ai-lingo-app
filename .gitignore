@@ -7,9 +7,14 @@
 build/
 .flutter-plugins
 .flutter-plugins-dependencies
+
 # Ignore Android folder
 /android/
 
 # Generated Flutter files
 **/generated_plugins.cmake
 **/GeneratedPluginRegistrant.swift
+
+# Ignore pubspec.yaml and lock files
+pubspec.yaml
+pubspec.lock
