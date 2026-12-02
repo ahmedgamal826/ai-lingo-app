@@ -179,7 +179,7 @@ class QuizResultCalculator {
       timeTaken: safeTime,
       attemptNumber: attemptNumber,
       maxAttempts: maxAttempts,
-      earnedPoints: earnedPointsOverride ?? config.totalPoints,
+      earnedPoints: earnedPointsOverride ?? rawScore,
       rank: rank,
       categories: categories,
       selectedAnswers: Map<String, String>.from(selectedAnswers),

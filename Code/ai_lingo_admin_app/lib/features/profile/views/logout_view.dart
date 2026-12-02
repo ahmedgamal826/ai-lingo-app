@@ -1,72 +1,113 @@
+import 'package:ai_lingo_admin_app/core/theme/app_colors.dart';
+import 'package:ai_lingo_admin_app/features/auth/services/admin_auth_services.dart';
+import 'package:ai_lingo_admin_app/features/auth/views/login_view.dart';
+import 'package:ai_lingo_admin_app/features/auth/widgets/custom_app_bar.dart';
+import 'package:ai_lingo_admin_app/features/auth/widgets/custom_button.dart';
+import 'package:ai_lingo_admin_app/features/auth/widgets/custom_text.dart';
 import 'package:flutter/material.dart';
-import '../../../core/theme/app_colors.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import '../viewmodels/admin_profile_cubit.dart';
-import '../viewmodels/admin_profile_state.dart';
-import '../widgets/profile_components.dart';
 
-class AdminLogoutView extends StatelessWidget {
-  const AdminLogoutView({super.key});
+/// Logout confirmation. [name] is the admin's name ("Jamie Morgan").
+class AdminLogoutView extends StatefulWidget {
+  const AdminLogoutView({super.key, required this.name});
+
+  final String name;
+
   @override
-  Widget build(BuildContext context) => AdminPage(
-      title: 'Logout',
-      child: BlocBuilder<AdminProfileCubit, AdminProfileState>(
-          builder: (context, state) => Center(
-              child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: AdminCard(
-                      padding: const EdgeInsets.fromLTRB(12, 13, 12, 12),
-                      child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(
-                                    color: AppColors.primaryLight,
-                                    borderRadius: BorderRadius.circular(11)),
-                                alignment: Alignment.center,
-                                child: const AdminSvg('log-out', size: 17)),
-                            const SizedBox(height: 13),
-                            const Text('Signing off, Jamie?',
-                                style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.textPrimary)),
-                            const SizedBox(height: 9),
-                            const Text(
-                                "You're about to log out of your admin account.\nYour changes have been saved.",
-                                style: TextStyle(
-                                    fontSize: 9,
-                                    height: 1.5,
-                                    color: AppColors.textSecondary)),
-                            const SizedBox(height: 14),
-                            AdminPrimaryButton(
-                                label:
-                                    state.isLoggedOut ? 'Logged Out' : 'Logout',
-                                pink: true,
-                                onPressed: () {
-                                  context.read<AdminProfileCubit>().logout();
-                                  Navigator.of(context)
-                                      .popUntil((route) => route.isFirst);
-                                }),
-                            const SizedBox(height: 9),
-                            SizedBox(
-                                width: double.infinity,
-                                height: 42,
-                                child: ElevatedButton(
-                                    onPressed: () => Navigator.pop(context),
-                                    style: ElevatedButton.styleFrom(
-                                        backgroundColor: AppColors.primary,
-                                        foregroundColor: Colors.white,
-                                        elevation: 0,
-                                        shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(9))),
-                                    child: const Text('Stay in My Workspace',
-                                        style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700)))),
-                          ]))))));
+  State<AdminLogoutView> createState() => _AdminLogoutViewState();
+}
+
+class _AdminLogoutViewState extends State<AdminLogoutView> {
+  bool _loggingOut = false;
+
+  String get _firstName {
+    final parts = widget.name.trim().split(RegExp(r'\s+'));
+    return parts.isEmpty || parts.first.isEmpty ? 'there' : parts.first;
+  }
+
+  Future<void> _logout() async {
+    if (_loggingOut) return;
+    setState(() => _loggingOut = true);
+    try {
+      await AdminAuthService.instance.signOut();
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (route) => false,
+      );
+    } finally {
+      if (mounted) setState(() => _loggingOut = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.primaryLight,
+      body: Column(
+        children: [
+          const AuthAppBar(title: 'Logout'),
+          Expanded(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryLight,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(
+                          Icons.logout_rounded,
+                          size: 22,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      CustomText(
+                        text: 'Signing off, $_firstName?',
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        maxLines: 2,
+                      ),
+                      const SizedBox(height: 12),
+                      const CustomText(
+                        text:
+                            'You’re about to log out of your admin account.\nYour changes have been saved.',
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                        height: 1.45,
+                      ),
+                      const SizedBox(height: 16),
+                      CustomRedButton(
+                        text: 'Logout',
+                        onTap: _logout,
+                        isLoading: _loggingOut,
+                      ),
+                      const SizedBox(height: 12),
+                      CustomDarkButton(
+                        text: 'Stay in My Workspace',
+                        onTap: () => Navigator.maybePop(context),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

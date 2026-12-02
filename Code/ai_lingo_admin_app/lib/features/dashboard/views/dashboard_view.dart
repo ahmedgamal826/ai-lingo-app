@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-
+import 'profile_welcome_row.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../complaints/views/complaints_view.dart';
 import '../../notifications/views/broadcast_announcement_view.dart';
@@ -15,7 +15,7 @@ import '../../quizzes/views/quiz_form_view.dart';
 // import '../../notifications/views/notifications_view.dart';
 import '../../quizzes/views/quiz_overview_view.dart';
 import '../models/dashboard_models.dart';
-import '../services/local_dashboard_service.dart';
+import '../services/firestore_dashboard_service.dart';
 import '../viewmodels/dashboard_cubit.dart';
 import '../viewmodels/dashboard_state.dart';
 import '../widgets/dashboard_header.dart';
@@ -24,6 +24,7 @@ import '../widgets/dashboard_stat_card.dart';
 import '../widgets/quick_action_tile.dart';
 import '../widgets/recent_activity_card.dart';
 import '../widgets/welcome_row.dart';
+import '../../profile/services/admin_profile_service.dart';
 
 /// Admin dashboard. Works on its own (opened after login) and inside the
 /// app shell. Its data comes from [DashboardCubit] (SharedPreferences), and
@@ -249,11 +250,7 @@ class DashboardView extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 24.h),
       children: [
-        WelcomeRow(
-          initials: data.initials,
-          title: '${_greeting(now)}, ${data.firstName}',
-          subtitle: _date(now),
-        ),
+        ProfileWelcomeRow(greeting: _greeting(now), subtitle: _date(now)),
         SizedBox(height: 16.h),
         _statsRow(stats[0], stats[1]),
         SizedBox(height: 12.h),
@@ -344,7 +341,7 @@ class DashboardView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider<DashboardCubit>(
-      create: (_) => DashboardCubit(LocalDashboardService())..load(),
+      create: (_) => DashboardCubit(FirestoreDashboardService())..load(),
       // Scaffold gives the texts a Material ancestor (no yellow underlines)
       // when the dashboard is opened outside the shell.
       child: Builder(

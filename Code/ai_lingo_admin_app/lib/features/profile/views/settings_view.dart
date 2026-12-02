@@ -1,201 +1,294 @@
+import 'package:ai_lingo_admin_app/core/theme/app_colors.dart';
+import 'package:ai_lingo_admin_app/features/auth/widgets/custom_app_bar.dart';
+import 'package:ai_lingo_admin_app/features/auth/widgets/custom_card.dart';
+import 'package:ai_lingo_admin_app/features/auth/widgets/custom_text.dart';
+import 'package:ai_lingo_admin_app/features/profile/services/admin_settings_service.dart';
 import 'package:flutter/material.dart';
-import '../../../core/theme/app_colors.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:url_launcher/url_launcher.dart';
-import '../viewmodels/admin_profile_cubit.dart';
-import '../viewmodels/admin_profile_state.dart';
-import '../widgets/profile_components.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
-class AdminSettingsView extends StatelessWidget {
+class AdminSettingsView extends StatefulWidget {
   const AdminSettingsView({super.key});
+
   @override
-  Widget build(BuildContext context) => AdminPage(
-      title: 'Settings',
-      child: BlocBuilder<AdminProfileCubit, AdminProfileState>(
-          builder: (context, state) => AdminBody(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                    const AdminSectionTitle('Notifications'),
-                    const SizedBox(height: 10),
-                    AdminCard(
-                        padding: const EdgeInsets.fromLTRB(12, 7, 8, 7),
-                        child: Column(children: [
-                          AdminToggleRow(
-                              title: 'New complaints',
-                              subtitle: 'Stay on top of what matters',
-                              value: state.profile.newComplaints,
-                              onChanged: context
-                                  .read<AdminProfileCubit>()
-                                  .toggleNewComplaints),
-                          const SizedBox(height: 5),
-                          AdminToggleRow(
-                              title: 'User activity',
-                              subtitle: 'Useful updates, right on time',
-                              value: state.profile.userActivity,
-                              onChanged: context
-                                  .read<AdminProfileCubit>()
-                                  .toggleUserActivity),
-                          const SizedBox(height: 5),
-                          AdminToggleRow(
-                              title: 'System alerts',
-                              subtitle: 'Important news from Al-Lingo',
-                              value: state.profile.systemAlerts,
-                              onChanged: context
-                                  .read<AdminProfileCubit>()
-                                  .toggleSystemAlerts),
-                        ])),
-                    const SizedBox(height: 18),
-                    const AdminSectionTitle('General'),
-                    const SizedBox(height: 10),
-                    AdminCard(
-                        padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-                        child: Column(children: [
-                          _SettingsTile(
-                              icon: 'shield-check',
-                              title: 'Privacy & security',
-                              onTap: () => _openDocument(
-                                  context,
-                                  AdminLegalLinks.privacySecurity,
-                                  'Privacy & security')),
-                          const Divider(
-                              height: 1, color: AppColors.indicatorInactive),
-                          _SettingsTile(
-                              icon: 'file-text',
-                              title: 'Terms of Service',
-                              onTap: () => _openDocument(
-                                  context,
-                                  AdminLegalLinks.termsOfService,
-                                  'Terms of Service')),
-                          const Divider(
-                              height: 1, color: AppColors.indicatorInactive),
-                          _SettingsTile(
-                              icon: 'info',
-                              title: 'About Al-Lingo',
-                              trailing: const Text('v1.0.0',
-                                  style: TextStyle(
-                                      fontSize: 8, color: AppColors.primary)),
-                              onTap: () => _showAbout(context)),
-                        ])),
-                    const SizedBox(height: 72),
-                    const Center(
-                        child: Text(
-                            'Built for better conversations.\nYour preferences are saved automatically.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                fontSize: 8,
-                                height: 1.5,
-                                color: AppColors.textSecondary))),
-                  ]))));
+  State<AdminSettingsView> createState() => _AdminSettingsViewState();
 }
 
-class AdminLegalLinks {
-  static const String privacySecurity =
-      'https://drive.google.com/file/d/1uH1yZxxpKFew27hiSlz5Sc3_Akg3OEtO/view?usp=sharing';
-  static const String termsOfService =
-      'https://drive.google.com/file/d/1vgesJ0Q0U4aCh9lPKXPLQK9_Ehn7eyRV/view?usp=sharing';
-}
+class _AdminSettingsViewState extends State<AdminSettingsView> {
+  AdminSettings _settings = const AdminSettings();
 
-Future<void> _openDocument(
-    BuildContext context, String link, String title) async {
-  if (link.trim().isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$title PDF link has not been added yet.')),
-    );
-    return;
+  @override
+  void initState() {
+    super.initState();
+    AdminSettingsService.instance.load().then((s) {
+      if (mounted) setState(() => _settings = s);
+    });
   }
-  final uri = Uri.tryParse(link.trim());
-  if (uri == null || !uri.hasScheme) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-          content: Text('Please add a valid Google Drive URL for $title.')),
-    );
-    return;
-  }
-  final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-  if (!opened && context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Could not open $title PDF.')),
-    );
-  }
-}
 
-void _showAbout(BuildContext context) {
-  showDialog<void>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
+  /// Switch moves right away; if saving fails it goes back and we tell the admin.
+  Future<void> _change(AdminSettings next) async {
+    final previous = _settings;
+    setState(() => _settings = next);
+    try {
+      await AdminSettingsService.instance.save(next);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _settings = previous);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save. Check your connection.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.primaryLight,
+      body: Column(
         children: [
-          Container(
-            width: 54,
-            height: 54,
-            decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(16)),
-            alignment: Alignment.center,
-            child: const AdminSvg('info', size: 25),
-          ),
-          const SizedBox(height: 14),
-          const Text('Al-Lingo',
-              style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary)),
-          const SizedBox(height: 4),
-          const Text('Version 1.0.0',
-              style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
-          const SizedBox(height: 12),
-          const Text(
-            'Al-Lingo helps learners build language skills through guided practice and personalized learning. Admins can manage learner support, monitor activity, and keep the learning experience running smoothly.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: 11, height: 1.5, color: AppColors.textSecondary),
+          const AuthAppBar(title: 'Settings'),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const CustomText(
+                    text: 'Notifications',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    maxLines: 1,
+                  ),
+                  const SizedBox(height: 12),
+                  _Card(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      children: [
+                        _SwitchRow(
+                          title: 'New complaints',
+                          subtitle: 'Stay on top of what matters',
+                          value: _settings.newComplaints,
+                          onChanged: (v) =>
+                              _change(_settings.copyWith(newComplaints: v)),
+                        ),
+                        const SizedBox(height: 16),
+                        _SwitchRow(
+                          title: 'User activity',
+                          subtitle: 'Useful updates, right on time',
+                          value: _settings.userActivity,
+                          onChanged: (v) =>
+                              _change(_settings.copyWith(userActivity: v)),
+                        ),
+                        const SizedBox(height: 16),
+                        _SwitchRow(
+                          title: 'System alerts',
+                          subtitle: 'Important news from AI-Lingo',
+                          value: _settings.systemAlerts,
+                          onChanged: (v) =>
+                              _change(_settings.copyWith(systemAlerts: v)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  const CustomText(
+                    text: 'General',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    maxLines: 1,
+                  ),
+                  const SizedBox(height: 12),
+                  _Card(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Column(
+                      children: [
+                        _LinkRow(
+                          icon: 'assets/icons/language.svg',
+                          title: 'App language',
+                          badge: 'English',
+                          onTap: () {}, // TODO
+                        ),
+                        const _Line(),
+                        _LinkRow(
+                          icon: 'assets/icons/shield-check.svg',
+                          title: 'Privacy & security',
+                          onTap: () {}, // TODO
+                        ),
+                        const _Line(),
+                        _LinkRow(
+                          icon: 'assets/icons/file-text.svg',
+                          title: 'Terms of Service',
+                          onTap: () {}, // TODO
+                        ),
+                        const _Line(),
+                        _LinkRow(
+                          icon: 'assets/icons/info.svg',
+                          title: 'About AI-Lingo',
+                          badge: 'v1.0.0',
+                          onTap: () {}, // TODO
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 48),
+                  const Center(
+                    child: CustomText(
+                      text:
+                          'Built for better conversations.\nYour preferences are saved automatically.',
+                      fontSize: 10,
+                      color: AppColors.textSecondary,
+                      textAlign: TextAlign.center,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close')),
-      ],
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.child, required this.padding});
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: CustomCard(
+      backgroundColor: AppColors.white,
+      elevation: 0,
+      borderRadius: BorderRadius.circular(18),
+      padding: padding,
+      child: child,
     ),
   );
 }
 
-class _SettingsTile extends StatelessWidget {
-  const _SettingsTile(
-      {required this.icon,
-      required this.title,
-      required this.onTap,
-      this.trailing});
-  final String icon, title;
-  final VoidCallback onTap;
-  final Widget? trailing;
+class _Line extends StatelessWidget {
+  const _Line();
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) => const Divider(
+    height: 1,
+    thickness: 1,
+    color: AppColors.indicatorInactive,
+  );
+}
+
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CustomText(
+                text: title,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                maxLines: 1,
+              ),
+              const SizedBox(height: 4),
+              CustomText(
+                text: subtitle,
+                fontSize: 10,
+                color: AppColors.textSecondary,
+                maxLines: 1,
+              ),
+            ],
+          ),
+        ),
+        Switch(
+          value: value,
+          onChanged: onChanged,
+          activeThumbColor: AppColors.white,
+          activeTrackColor: AppColors.primary,
+          inactiveThumbColor: AppColors.white,
+          inactiveTrackColor: AppColors.indicatorInactive,
+          trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+        ),
+      ],
+    );
+  }
+}
+
+class _LinkRow extends StatelessWidget {
+  const _LinkRow({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.badge,
+  });
+
+  final String icon;
+  final String title;
+  final String? badge;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
       onTap: onTap,
-      child: SizedBox(
-          height: 40,
-          child: Row(children: [
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
             Container(
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(
-                    color: AppColors.primaryLight,
-                    borderRadius: BorderRadius.circular(8)),
-                alignment: Alignment.center,
-                child: AdminSvg(icon, size: 13)),
-            const SizedBox(width: 10),
+              width: 32,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: SvgPicture.asset(
+                icon,
+                width: 16,
+                height: 16,
+                colorFilter: const ColorFilter.mode(
+                  AppColors.primary,
+                  BlendMode.srcIn,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
             Expanded(
-                child: Text(title,
-                    style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary))),
-            if (trailing != null) ...[trailing!, const SizedBox(width: 7)],
-            const AdminSvg('chevron-right',
-                size: 13, color: AppColors.textSecondary),
-          ])));
+              child: CustomText(
+                text: title,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                maxLines: 1,
+              ),
+            ),
+            if (badge != null) ...[
+              CustomStatusBadge(label: badge!, tone: CustomTone.info),
+              const SizedBox(width: 8),
+            ],
+            const Icon(
+              Icons.chevron_right,
+              size: 18,
+              color: AppColors.textSecondary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

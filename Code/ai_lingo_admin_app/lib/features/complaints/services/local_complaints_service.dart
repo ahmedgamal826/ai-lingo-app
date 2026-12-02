@@ -219,6 +219,18 @@ class LocalComplaintsService implements ComplaintsService {
   }
 
   @override
+  Future<void> updateStatus(String complaintId, ComplaintStatus status) {
+    return _run(() async {
+      final items = await _read();
+      final index = items.indexWhere((item) => item.id == complaintId);
+      if (index < 0) throw StateError('Complaint $complaintId was not found.');
+      items[index] = items[index].copyWith(status: status);
+      await _write(items);
+      await _syncDashboard(items);
+    });
+  }
+
+  @override
   Future<ComplaintItem> submitReply(ComplaintReplyRequest request) {
     return _run(() async {
       await Future<void>.delayed(latency);

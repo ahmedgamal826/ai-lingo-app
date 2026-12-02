@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -7,14 +8,13 @@ import '../../../core/theme/app_colors.dart';
 import '../../dashboard/models/dashboard_models.dart';
 import '../../dashboard/services/local_dashboard_service.dart';
 import '../models/announcement_models.dart';
-import '../services/local_announcements_service.dart';
+import '../viewmodels/announcements_cubit.dart';
 import '../widgets_core/custom_button.dart';
 import '../widgets_core/custom_card.dart';
 import '../widgets_core/custom_text.dart';
 import 'announcement_sent_view.dart';
 
-/// Preview of the announcement. "Send" stores it locally and logs it in the
-/// dashboard's "Recent activities".
+/// Preview of the announcement before publishing it to Firestore.
 class PreviewAnnouncementView extends StatefulWidget {
   const PreviewAnnouncementView({
     super.key,
@@ -22,14 +22,12 @@ class PreviewAnnouncementView extends StatefulWidget {
     required this.message,
     required this.category,
     required this.priority,
-    required this.recipients,
   });
 
   final String title;
   final String message;
   final String category;
   final String priority;
-  final int recipients;
 
   @override
   State<PreviewAnnouncementView> createState() =>
@@ -57,55 +55,87 @@ class _PreviewAnnouncementViewState extends State<PreviewAnnouncementView> {
   );
 
   void _toast(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _send() async {
     if (_busy) return;
+
     setState(() => _busy = true);
 
-    final Announcement announcement;
+    debugPrint('TEST 1: Send function started');
+
     try {
-      announcement = await LocalAnnouncementsService().send(
+      final cubit = context.read<AnnouncementsCubit>();
+
+      debugPrint('TEST 2: Calling Cubit');
+
+      final announcement = await cubit.send(
         title: widget.title,
         message: widget.message,
         category: widget.category,
         priority: widget.priority,
-        recipients: widget.recipients,
       );
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      _toast('Could not send the announcement. Please try again.');
-      return;
-    }
 
-    // Logging must never break the send.
-    try {
-      await LocalDashboardService().addActivity(
-        DashboardActivity(
-          title: 'Announcement sent',
-          subtitle: '${announcement.title} · ${announcement.category}',
-          iconName: 'megaphone',
+      debugPrint('TEST 3: Cubit returned');
+
+      if (!mounted) return;
+
+      if (announcement == null) {
+        setState(() => _busy = false);
+
+        final errorMessage =
+            cubit.state.errorMessage ?? 'Could not publish the announcement.';
+
+        debugPrint('Publishing failed: $errorMessage');
+
+        _toast(errorMessage);
+        return;
+      }
+
+      debugPrint('Announcement saved. Logging dashboard activity...');
+
+      // Dashboard logging must never block publishing for too long.
+      try {
+        await LocalDashboardService()
+            .addActivity(
+              DashboardActivity(
+                title: 'Announcement published',
+                subtitle: '${announcement.title} · ${announcement.category}',
+                iconName: 'megaphone',
+              ),
+            )
+            .timeout(const Duration(seconds: 3));
+
+        debugPrint('Dashboard activity logged successfully.');
+      } catch (e) {
+        debugPrint('Dashboard activity error: $e');
+      }
+
+      if (!mounted) return;
+
+      debugPrint('Navigating to announcement success page...');
+
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => AnnouncementSentView(announcement: announcement),
         ),
       );
-    } catch (_) {}
+    } catch (e, stackTrace) {
+      debugPrint('Announcement publishing error: $e');
+      debugPrintStack(stackTrace: stackTrace);
 
-    if (!mounted) return;
-    // Replace the preview, so going back can never send it twice.
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (_) => AnnouncementSentView(announcement: announcement),
-      ),
-    );
+      if (!mounted) return;
+
+      setState(() => _busy = false);
+      _toast('Publishing failed: $e');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final recipients = Announcement.count(widget.recipients);
-
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FC),
       body: SafeArea(
@@ -147,7 +177,7 @@ class _PreviewAnnouncementViewState extends State<PreviewAnnouncementView> {
                   children: [
                     CustomText(
                       text:
-                      "Here's how your announcement will look to learners.",
+                          "Here's how your announcement will look to learners.",
                       fontSize: 13.sp,
                       color: AppColors.textSecondary,
                       maxLines: 2,
@@ -199,7 +229,7 @@ class _PreviewAnnouncementViewState extends State<PreviewAnnouncementView> {
                           SizedBox(height: 12.h),
                           CustomText(
                             text:
-                            'AI-Lingo · ${widget.category} · ${Announcement.shortDate(_now)}',
+                                'AI-Lingo · ${widget.category} · ${Announcement.shortDate(_now)}',
                             fontSize: 9.sp,
                             color: AppColors.textSecondary,
                             maxLines: 2,
@@ -231,7 +261,7 @@ class _PreviewAnnouncementViewState extends State<PreviewAnnouncementView> {
                                     SizedBox(height: 3.h),
                                     CustomText(
                                       text:
-                                      '$recipients learners will be notified',
+                                          'The announcement is for all learners',
                                       fontSize: 10.sp,
                                       color: AppColors.textSecondary,
                                     ),
@@ -250,14 +280,14 @@ class _PreviewAnnouncementViewState extends State<PreviewAnnouncementView> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     CustomText(
-                                      text: 'Send immediately',
+                                      text: 'Publish announcement',
                                       fontSize: 12.sp,
                                       fontWeight: FontWeight.w600,
                                     ),
                                     SizedBox(height: 3.h),
                                     CustomText(
                                       text:
-                                      'In-app notification · ${widget.priority} priority',
+                                          'In-app announcement · ${widget.priority} priority',
                                       fontSize: 10.sp,
                                       color: AppColors.textSecondary,
                                       maxLines: 2,
@@ -294,14 +324,14 @@ class _PreviewAnnouncementViewState extends State<PreviewAnnouncementView> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 CustomText(
-                                  text: 'Ready to share?',
+                                  text: 'Ready to publish?',
                                   fontSize: 11.sp,
                                   fontWeight: FontWeight.w600,
                                 ),
                                 SizedBox(height: 5.h),
                                 CustomText(
                                   text:
-                                  'Review your message before sending. This action cannot be undone.',
+                                      'Review your message before publishing it to the announcements collection.',
                                   fontSize: 11.sp,
                                   color: AppColors.textSecondary,
                                   maxLines: 3,
@@ -316,7 +346,7 @@ class _PreviewAnnouncementViewState extends State<PreviewAnnouncementView> {
                     SizedBox(
                       width: double.infinity,
                       child: CustomDarkButton(
-                        text: _busy ? 'Sending...' : 'Send to All Users',
+                        text: _busy ? 'Publishing...' : 'Publish to All Users',
                         iconWidget: SvgPicture.asset(
                           AppAssets.icon('send.svg'),
                           width: 16.w,
@@ -327,7 +357,7 @@ class _PreviewAnnouncementViewState extends State<PreviewAnnouncementView> {
                           ),
                         ),
                         width: double.infinity,
-                        onTap: _send,
+                        onTap: _busy ? null : _send,
                       ),
                     ),
                     SizedBox(height: 12.h),

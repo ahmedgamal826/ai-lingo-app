@@ -9,24 +9,38 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'core/constants/app_strings.dart';
 import 'features/dashboard/services/local_dashboard_service.dart';
 import 'features/profile/admin_profile_feature.dart';
-import 'features/quizzes/services/local_quizzes_service.dart';
+import 'features/quizzes/services/firestore_quizzes_service.dart';
 import 'features/quizzes/viewmodels/quizzes_cubit.dart';
+import 'features/notifications/services/firestore_announcements_service.dart';
+import 'features/notifications/viewmodels/announcements_cubit.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
   runApp(
-    // The QuizzesCubit lives above MaterialApp so every screen (dashboard,
-    // quizzes tab, create quiz...) can read it. Its data is stored locally
-    // with SharedPreferences, and important actions are logged to the
-    // dashboard's "Recent activities".
-    // TODO: replace the local services with the API ones later.
-    BlocProvider<QuizzesCubit>(
-      create: (_) => QuizzesCubit(
-        LocalQuizzesService(),
-        activityLog: LocalDashboardService(),
-      )..load(),
-      child: const AdminProfileFeatureProvider(child: MyApp()),
+    MultiBlocProvider(
+      providers: [
+        // load() is NOT called here: Firestore rules need a signed-in admin,
+        // so it runs after a successful login.
+        BlocProvider<QuizzesCubit>(
+          create: (_) => QuizzesCubit(
+            FirestoreQuizzesService(),
+            activityLog: LocalDashboardService(),
+          ),
+        ),
+        BlocProvider<AnnouncementsCubit>(
+          create: (_) => AnnouncementsCubit(
+            FirestoreAnnouncementsService(),
+          ),
+        ),
+      ],
+      child: const AdminProfileFeatureProvider(
+        child: MyApp(),
+      ),
     ),
   );
 }
@@ -60,7 +74,9 @@ class MyApp extends StatelessWidget {
             ),
           ),
           home: child,
-          routes: {...adminProfileRoutes()},
+          routes: {
+            ...adminProfileRoutes(),
+          },
         );
       },
       child: const LoginScreen(),

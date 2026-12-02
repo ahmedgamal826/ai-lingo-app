@@ -1,4 +1,4 @@
-/// One announcement that the admin sent to the learners.
+/// One announcement published by an admin.
 class Announcement {
   const Announcement({
     required this.id,
@@ -7,7 +7,6 @@ class Announcement {
     required this.category,
     required this.priority,
     required this.sentAt,
-    required this.recipients,
   });
 
   final String id;
@@ -22,9 +21,6 @@ class Announcement {
 
   /// Milliseconds since epoch.
   final int sentAt;
-
-  /// How many learners were notified.
-  final int recipients;
 
   DateTime get sentDate => DateTime.fromMillisecondsSinceEpoch(sentAt);
 
@@ -48,17 +44,6 @@ class Announcement {
   static String fullDate(DateTime d) =>
       '${_months[d.month - 1]} ${d.day}, ${d.year} at ${_time(d)}';
 
-  /// 1248 -> "1,248"
-  static String count(int value) {
-    final digits = value.toString();
-    final buffer = StringBuffer();
-    for (var i = 0; i < digits.length; i++) {
-      if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
-      buffer.write(digits[i]);
-    }
-    return buffer.toString();
-  }
-
   Map<String, dynamic> toJson() => {
     'id': id,
     'title': title,
@@ -66,7 +51,6 @@ class Announcement {
     'category': category,
     'priority': priority,
     'sentAt': sentAt,
-    'recipients': recipients,
   };
 
   factory Announcement.fromJson(Map<String, dynamic> json) {
@@ -77,7 +61,6 @@ class Announcement {
       category: json['category'] as String? ?? 'Announcement',
       priority: json['priority'] as String? ?? 'Normal',
       sentAt: (json['sentAt'] as num?)?.toInt() ?? 0,
-      recipients: (json['recipients'] as num?)?.toInt() ?? 0,
     );
   }
 }
