@@ -1,13 +1,10 @@
 import 'package:ai_lingo_user_app/core/theme/app_colors.dart';
-import 'package:ai_lingo_user_app/features/auth/services/auth_services.dart';
-import 'package:ai_lingo_user_app/features/auth/widgets/custom_text.dart';
-import 'package:ai_lingo_user_app/features/profile/services/learning_preferences_storage.dart';
-import 'package:ai_lingo_user_app/features/profile/services/profile_storge.dart';
+import 'package:ai_lingo_user_app/features/profile/viewmodels/learner_profile_cubit.dart';
+import 'package:ai_lingo_user_app/features/profile/viewmodels/learner_profile_state.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../widgets/profile_components.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_font_sizes.dart';
 
