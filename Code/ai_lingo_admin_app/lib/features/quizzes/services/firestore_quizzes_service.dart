@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-
+import 'package:flutter/foundation.dart';
 import '../models/quiz_models.dart';
 import 'quizzes_service.dart';
 
@@ -270,8 +270,17 @@ class FirestoreQuizzesService implements QuizzesService {
 
   @override
   Future<List<Quiz>> getQuizzes() async {
-    final snap = await _quizzes.orderBy('weekNumber', descending: true).get();
-    return Future.wait(snap.docs.map(_quizFromDoc));
+    try {
+      final snap = await _quizzes
+          .orderBy('weekNumber', descending: true)
+          .get()
+          .timeout(const Duration(seconds: 15));
+      debugPrint('QUIZZES: loaded ${snap.docs.length} docs');
+      return await Future.wait(snap.docs.map(_quizFromDoc));
+    } catch (e, st) {
+      debugPrint('QUIZZES LOAD ERROR: $e\n$st');
+      rethrow;
+    }
   }
 
   @override

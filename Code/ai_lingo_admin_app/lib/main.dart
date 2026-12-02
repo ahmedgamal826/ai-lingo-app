@@ -8,11 +8,12 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'core/constants/app_strings.dart';
 import 'features/dashboard/services/local_dashboard_service.dart';
+import 'features/notifications/services/firestore_announcements_service.dart';
+import 'features/notifications/viewmodels/announcements_cubit.dart';
 import 'features/profile/admin_profile_feature.dart';
 import 'features/quizzes/services/firestore_quizzes_service.dart';
 import 'features/quizzes/viewmodels/quizzes_cubit.dart';
-import 'features/notifications/services/firestore_announcements_service.dart';
-import 'features/notifications/viewmodels/announcements_cubit.dart';
+import 'features/quizzes/widgets/quizzes_reload_on_login.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,8 +39,8 @@ Future<void> main() async {
           ),
         ),
       ],
-      child: const AdminProfileFeatureProvider(
-        child: MyApp(),
+      child: const QuizzesReloadOnLogin(
+        child: AdminProfileFeatureProvider(child: MyApp()),
       ),
     ),
   );
