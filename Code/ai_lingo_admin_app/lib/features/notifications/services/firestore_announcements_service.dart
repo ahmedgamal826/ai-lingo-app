@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -18,6 +17,7 @@ class FirestoreAnnouncementsService implements AnnouncementsService {
   final FirebaseAuth _auth;
 
   static const Duration _requestTimeout = Duration(seconds: 15);
+  static const int _firestoreBatchLimit = 450;
 
   /// Returns the announcements collection belonging to the signed-in admin.
   Future<CollectionReference<Map<String, dynamic>>>
@@ -54,6 +54,50 @@ class FirestoreAnnouncementsService implements AnnouncementsService {
     return adminSnapshot.docs.first.reference.collection('announcements');
   }
 
+  /// Creates an in-app notification for every learner at the exact path
+  /// consumed by UserNotificationsService:
+  /// users/{uid}/notifications/{announcementId}.
+  Future<void> _deliverToAllUsers({
+    required String announcementId,
+    required String title,
+    required String message,
+    required String category,
+    required String priority,
+  }) async {
+    final usersSnapshot = await _firestore
+        .collection('users')
+        .get()
+        .timeout(_requestTimeout);
+
+    final users = usersSnapshot.docs;
+    for (var start = 0; start < users.length; start += _firestoreBatchLimit) {
+      final end = (start + _firestoreBatchLimit < users.length)
+          ? start + _firestoreBatchLimit
+          : users.length;
+      final batch = _firestore.batch();
+
+      for (final userDoc in users.sublist(start, end)) {
+        final notificationRef = userDoc.reference
+            .collection('notifications')
+            .doc(announcementId);
+
+        batch.set(notificationRef, {
+          'title': title,
+          'body': message,
+          'type': 'announcement',
+          'relatedId': announcementId,
+          'status': 'published',
+          'category': category,
+          'priority': priority,
+          'isRead': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+
+      await batch.commit().timeout(_requestTimeout);
+    }
+  }
+
   @override
   Future<Announcement> send({
     required String title,
@@ -83,6 +127,7 @@ class FirestoreAnnouncementsService implements AnnouncementsService {
     final document = collection.doc();
     final now = DateTime.now();
 
+    // Keep the existing admin announcement record and its schema intact.
     await document.set({
       'id': document.id,
       'title': cleanTitle,
@@ -97,6 +142,17 @@ class FirestoreAnnouncementsService implements AnnouncementsService {
       'createdAt': FieldValue.serverTimestamp(),
       'sentAt': FieldValue.serverTimestamp(),
     }).timeout(_requestTimeout);
+
+    // Fan out the published announcement into each user's existing
+    // notifications subcollection. The same document ID prevents duplicate
+    // notification documents if delivery is retried.
+    await _deliverToAllUsers(
+      announcementId: document.id,
+      title: cleanTitle,
+      message: cleanMessage,
+      category: category,
+      priority: priority,
+    );
 
     return Announcement(
       id: document.id,
