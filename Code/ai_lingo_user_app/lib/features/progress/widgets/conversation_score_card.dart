@@ -5,10 +5,29 @@ import '../../../core/theme/app_dimensions.dart';
 import '../widgets_core/custom_card.dart';
 
 class ConversationScoreCard extends StatelessWidget {
-  const ConversationScoreCard({super.key});
+  const ConversationScoreCard({
+    super.key,
+    this.overallScore,
+    this.grammarScore,
+    this.vocabularyScore,
+    this.conversationScore,
+    this.isLoading = false,
+  });
+
+  final int? overallScore;
+  final int? grammarScore;
+  final int? vocabularyScore;
+  final int? conversationScore;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
+    final overallLabel =
+        isLoading ? '--' : (overallScore == null ? '--' : '$overallScore%');
+    final progressValue = (isLoading || overallScore == null)
+        ? 0.0
+        : (overallScore! / 100).clamp(0.0, 1.0);
+
     return CustomCard(
       backgroundColor: AppColors.white,
       elevation: 0,
@@ -17,8 +36,8 @@ class ConversationScoreCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            children: const [
-              Expanded(
+            children: [
+              const Expanded(
                 child: Text(
                   'Average conversation score',
                   style: TextStyle(
@@ -29,8 +48,8 @@ class ConversationScoreCard extends StatelessWidget {
                 ),
               ),
               Text(
-                '86%',
-                style: TextStyle(
+                overallLabel,
+                style: const TextStyle(
                   color: AppColors.primary,
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
@@ -41,17 +60,22 @@ class ConversationScoreCard extends StatelessWidget {
           const SizedBox(height: 7),
           ClipRRect(
             borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
-            child: const LinearProgressIndicator(
-              value: 0.86,
+            child: LinearProgressIndicator(
+              value: progressValue,
               minHeight: 5,
               backgroundColor: AppColors.indicatorInactive,
-              valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+              valueColor:
+                  const AlwaysStoppedAnimation<Color>(AppColors.primary),
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Grammar 85 ┬╖ Vocabulary 88 ┬╖ Conversation 86',
-            style: TextStyle(
+          Text(
+            isLoading
+                ? 'Grammar -- · Vocabulary -- · Conversation --'
+                : 'Grammar ${_scoreOrDash(grammarScore)} · '
+                    'Vocabulary ${_scoreOrDash(vocabularyScore)} · '
+                    'Conversation ${_scoreOrDash(conversationScore)}',
+            style: const TextStyle(
               color: AppColors.textSecondary,
               fontSize: 9,
             ),
@@ -60,4 +84,6 @@ class ConversationScoreCard extends StatelessWidget {
       ),
     );
   }
+
+  static String _scoreOrDash(int? score) => score == null ? '--' : '$score';
 }

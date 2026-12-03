@@ -150,14 +150,11 @@ class ConversationCubit extends Cubit<ConversationState> {
   /// Explicit launch mode for session creation / restoration.
   final PracticeLaunchMode launchMode;
 
-  /// Every practice scenario uses Gemini with its dedicated Smart Mock fallback
-  /// on quota / timeout / network failures (never the generic reply bank).
+  /// Temporary: Gemini disabled for quota. Every scenario uses its Smart Mock
+  /// demo partner only (restaurant, job interview, travel, shopping, etc.).
   @visibleForTesting
   static ConversationAiService defaultAiServiceFor(ScenarioItem scenario) {
-    return QuotaFallbackConversationAiService(
-      primary: GeminiConversationAiService(),
-      fallback: ScenarioSmartMockResolver.forScenario(scenario),
-    );
+    return ScenarioSmartMockResolver.forScenario(scenario);
   }
 
   @visibleForTesting
@@ -731,14 +728,35 @@ class ConversationCubit extends Cubit<ConversationState> {
   }
 
   Future<ConversationEvaluation?> endAndEvaluate() async {
+    final currentIds = state.messages.map((m) => m.id).toList();
+
+    // Same completed attempt with an unchanged transcript → reuse in-memory.
     if (state.status == ConversationStatus.evaluated &&
         state.evaluation != null &&
-        _pendingEvaluationSave == null) {
+        _pendingEvaluationSave == null &&
+        state.evaluation!.coversExactMessageIds(currentIds)) {
       return state.evaluation;
     }
 
     final canRetrySave = _pendingEvaluationSave != null;
-    if ((!state.canEvaluate && !canRetrySave) || _isEvaluating) return null;
+    final canReEvaluate = state.evaluation != null &&
+        !state.evaluation!.coversExactMessageIds(currentIds) &&
+        !state.isSending &&
+        !state.isAiTyping &&
+        state.status != ConversationStatus.evaluating &&
+        state.status != ConversationStatus.restoring &&
+        MockConversationEvaluationService.practiceUserMessages(
+          MockConversationEvaluationService.meaningfulUserMessages(
+            state.messages,
+          ),
+          scenarioKey: state.profile.scenarioKey.trim().isNotEmpty
+              ? state.profile.scenarioKey
+              : state.scenario.title,
+        ).isNotEmpty;
+    if ((!state.canEvaluate && !canRetrySave && !canReEvaluate) ||
+        _isEvaluating) {
+      return null;
+    }
     _isEvaluating = true;
     emit(
       state.copyWith(status: ConversationStatus.evaluating, clearError: true),
@@ -755,15 +773,18 @@ class ConversationCubit extends Cubit<ConversationState> {
             data: existing.evaluation!,
             scenario: state.scenario,
           );
-          if (isClosed) return null;
-          emit(
-            state.copyWith(
-              status: ConversationStatus.evaluated,
-              evaluation: loaded,
-              clearPersistenceWarning: true,
-            ),
-          );
-          return loaded;
+          // Only reuse a saved evaluation when it analyzed the same messages.
+          if (loaded.coversExactMessageIds(currentIds)) {
+            if (isClosed) return null;
+            emit(
+              state.copyWith(
+                status: ConversationStatus.evaluated,
+                evaluation: loaded,
+                clearPersistenceWarning: true,
+              ),
+            );
+            return loaded;
+          }
         }
       }
 

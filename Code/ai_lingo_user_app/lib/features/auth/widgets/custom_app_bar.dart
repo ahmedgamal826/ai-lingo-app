@@ -1,4 +1,5 @@
 import 'package:ai_lingo_user_app/core/theme/app_colors.dart';
+import 'package:ai_lingo_user_app/core/widgets/app_back_button.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_dimensions.dart';
@@ -64,18 +65,11 @@ class AuthAppBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Row(
             children: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onBack ?? () => Navigator.maybePop(context),
-                child:
-                    child ??
-                    Icon(
-                      Icons.arrow_back,
-                      size: 24,
-                      color: AppColors.textPrimary,
-                    ),
-              ),
-              const SizedBox(width: 12),
+              child ??
+                  AppBackButton(
+                    onPressed: onBack ?? () => Navigator.maybePop(context),
+                  ),
+              const SizedBox(width: 4),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

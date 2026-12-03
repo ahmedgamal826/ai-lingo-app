@@ -1,3 +1,4 @@
+import '../smart_mock_shared/smart_mock_dialogue.dart';
 import 'meeting_new_people_entities.dart';
 import 'meeting_new_people_intents.dart';
 
@@ -21,6 +22,14 @@ class MeetingNewPeopleSessionContext {
   MeetingNewPeopleIntent? lastIntent;
   String? currentQuestionHint;
 
+  /// Question the AI just asked that expects a short contextual answer.
+  SmartMockPendingQuestion? pendingQuestion;
+
+  /// Pending question resolved by the latest affirmation / rejection.
+  SmartMockPendingQuestion? lastResolvedPending;
+
+  SmartMockPolarity lastPolarity = SmartMockPolarity.none;
+
   String? name;
   final List<String> interests = [];
   final List<String> hobbies = [];
@@ -30,6 +39,14 @@ class MeetingNewPeopleSessionContext {
   final List<String> activities = [];
   final Set<String> askedQuestionIds = {};
   int turnCount = 0;
+
+  void setPending(SmartMockPendingQuestion question) {
+    pendingQuestion = question;
+  }
+
+  void clearPending() {
+    pendingQuestion = null;
+  }
 
   void applyTurn({
     required MeetingNewPeopleIntent intent,
@@ -69,37 +86,55 @@ class MeetingNewPeopleSessionContext {
     }
 
     switch (intent) {
+      case MeetingNewPeopleIntent.affirmation:
+      case MeetingNewPeopleIntent.rejection:
+        lastResolvedPending = pendingQuestion;
+        lastPolarity = SmartMockDialogue.polarityOf(rawMessage);
+        pendingQuestion = null;
       case MeetingNewPeopleIntent.introduction:
       case MeetingNewPeopleIntent.nameShare:
         topic = MeetingNewPeopleTopic.introduction;
         awaiting = MeetingNewPeopleAwaiting.interestDetail;
+        _clearResolvedPolarity();
       case MeetingNewPeopleIntent.interests:
         topic = MeetingNewPeopleTopic.interests;
         awaiting = MeetingNewPeopleAwaiting.interestDetail;
+        _clearResolvedPolarity();
       case MeetingNewPeopleIntent.hobbies:
         topic = MeetingNewPeopleTopic.hobbies;
         awaiting = MeetingNewPeopleAwaiting.hobbyDetail;
+        _clearResolvedPolarity();
       case MeetingNewPeopleIntent.education:
         topic = MeetingNewPeopleTopic.education;
         awaiting = MeetingNewPeopleAwaiting.none;
+        _clearResolvedPolarity();
       case MeetingNewPeopleIntent.work:
         topic = MeetingNewPeopleTopic.work;
         awaiting = MeetingNewPeopleAwaiting.workDetail;
+        _clearResolvedPolarity();
       case MeetingNewPeopleIntent.places:
         topic = MeetingNewPeopleTopic.places;
         awaiting = MeetingNewPeopleAwaiting.none;
+        _clearResolvedPolarity();
       case MeetingNewPeopleIntent.socialActivities:
         topic = MeetingNewPeopleTopic.social;
         awaiting = MeetingNewPeopleAwaiting.none;
+        _clearResolvedPolarity();
       case MeetingNewPeopleIntent.opinions:
         topic = MeetingNewPeopleTopic.opinions;
         awaiting = MeetingNewPeopleAwaiting.none;
+        _clearResolvedPolarity();
       case MeetingNewPeopleIntent.greeting:
       case MeetingNewPeopleIntent.gratitude:
       case MeetingNewPeopleIntent.clarification:
       case MeetingNewPeopleIntent.unknown:
         break;
     }
+  }
+
+  void _clearResolvedPolarity() {
+    lastResolvedPending = null;
+    lastPolarity = SmartMockPolarity.none;
   }
 
   void _add(List<String> target, String value) {

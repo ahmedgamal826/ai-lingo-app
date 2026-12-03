@@ -12,6 +12,9 @@ class CustomText extends StatelessWidget {
     this.fontWeight,
     this.textAlign,
     this.maxLines,
+    this.overflow,
+    this.softWrap = true,
+    this.expandWidth = false,
     this.padding,
   });
 
@@ -22,6 +25,11 @@ class CustomText extends StatelessWidget {
   final FontWeight? fontWeight;
   final TextAlign? textAlign;
   final int? maxLines;
+  final TextOverflow? overflow;
+  final bool softWrap;
+  /// When true, text takes the full parent width so multi-line copy wraps
+  /// inside cards instead of overflowing past the right edge.
+  final bool expandWidth;
   final EdgeInsetsGeometry? padding;
 
   @override
@@ -43,15 +51,29 @@ class CustomText extends StatelessWidget {
       fontWeight: fontWeight ?? style?.fontWeight,
     );
 
+    final effectiveMaxLines = maxLines ?? (overflow == null ? 3 : null);
+    final effectiveOverflow =
+        overflow ??
+        (effectiveMaxLines == null
+            ? TextOverflow.visible
+            : TextOverflow.ellipsis);
+
+    Widget text = Text(
+      data,
+      style: resolvedStyle,
+      overflow: effectiveOverflow,
+      maxLines: effectiveMaxLines,
+      softWrap: softWrap,
+      textAlign: textAlign ?? TextAlign.start,
+    );
+
+    if (expandWidth) {
+      text = SizedBox(width: double.infinity, child: text);
+    }
+
     return Padding(
       padding: padding ?? EdgeInsets.zero,
-      child: Text(
-        data,
-        style: resolvedStyle,
-        overflow: TextOverflow.ellipsis,
-        maxLines: maxLines ?? 3,
-        textAlign: textAlign,
-      ),
+      child: text,
     );
   }
 }

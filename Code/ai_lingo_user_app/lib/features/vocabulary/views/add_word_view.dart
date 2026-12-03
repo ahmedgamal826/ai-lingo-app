@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/constants/app_assets.dart';
-
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_font_sizes.dart';
-
+import '../../../core/widgets/app_back_button.dart';
 import '../widgets_core/custom_button.dart';
 import '../widgets_core/custom_drop_down_menu.dart';
 import '../widgets_core/custom_icon_button.dart';
@@ -94,25 +94,16 @@ class _AddWordViewState extends State<AddWordView> {
         elevation: 0,
         toolbarHeight: 64,
         automaticallyImplyLeading: false,
-        titleSpacing: 16,
-        title: Row(
-          children: [
-            CustomIconButton(
-              icon: Icons.arrow_back,
-              color: AppColors.textPrimary,
-              size: 22,
-              onPressed: () => Navigator.pop(context),
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'Add a Word',
-              style: TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: AppFontSizes.font16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
+        leadingWidth: 56,
+        titleSpacing: AppDimensions.spaceMd,
+        leading: AppBackButton(onPressed: () => Navigator.pop(context)),
+        title: const Text(
+          'Add a Word',
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: AppFontSizes.font16,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       body: SafeArea(

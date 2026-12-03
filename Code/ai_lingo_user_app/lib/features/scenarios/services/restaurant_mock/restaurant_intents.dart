@@ -17,5 +17,11 @@ enum RestaurantIntent {
   complaint,
   gratitude,
   clarification,
+  /// Short yes / sure / okay answering a pending AI question.
+  affirmation,
+  /// Short no / no thanks answering a pending AI question.
+  rejection,
+  /// Short choice answer (grilled / fried / beef / …) for a pending question.
+  choiceAnswer,
   unknown,
 }

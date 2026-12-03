@@ -1,3 +1,4 @@
+import '../smart_mock_shared/smart_mock_dialogue.dart';
 import 'shopping_entities.dart';
 import 'shopping_intents.dart';
 
@@ -7,6 +8,14 @@ class ShoppingSessionContext {
   ShoppingAwaiting awaiting = ShoppingAwaiting.none;
   ShoppingIntent? lastIntent;
   String? currentQuestionHint;
+
+  /// Question the AI just asked that expects a short contextual answer.
+  SmartMockPendingQuestion? pendingQuestion;
+
+  /// Pending question resolved by the latest affirmation / rejection.
+  SmartMockPendingQuestion? lastResolvedPending;
+
+  SmartMockPolarity lastPolarity = SmartMockPolarity.none;
 
   final List<String> products = [];
   String? size;
@@ -18,6 +27,14 @@ class ShoppingSessionContext {
   int turnCount = 0;
 
   String? get currentProduct => products.isEmpty ? null : products.last;
+
+  void setPending(SmartMockPendingQuestion question) {
+    pendingQuestion = question;
+  }
+
+  void clearPending() {
+    pendingQuestion = null;
+  }
 
   void applyTurn({
     required ShoppingIntent intent,
@@ -45,6 +62,19 @@ class ShoppingSessionContext {
     }
 
     switch (intent) {
+      case ShoppingIntent.affirmation:
+      case ShoppingIntent.rejection:
+        lastResolvedPending = pendingQuestion;
+        lastPolarity = SmartMockDialogue.polarityOf(rawMessage);
+        if (intent == ShoppingIntent.affirmation &&
+            pendingQuestion?.id == 'product_options') {
+          awaiting = size == null
+              ? ShoppingAwaiting.size
+              : color == null
+              ? ShoppingAwaiting.color
+              : ShoppingAwaiting.none;
+        }
+        pendingQuestion = null;
       case ShoppingIntent.productInquiry:
         awaiting = currentProduct == null
             ? ShoppingAwaiting.product
@@ -53,34 +83,44 @@ class ShoppingSessionContext {
             : color == null
             ? ShoppingAwaiting.color
             : ShoppingAwaiting.none;
+        _clearResolvedPolarity();
       case ShoppingIntent.sizeRequest:
         awaiting = currentProduct == null
             ? ShoppingAwaiting.product
             : color == null
             ? ShoppingAwaiting.color
             : ShoppingAwaiting.none;
+        _clearResolvedPolarity();
       case ShoppingIntent.colorRequest:
         awaiting = currentProduct == null
             ? ShoppingAwaiting.product
             : size == null
             ? ShoppingAwaiting.size
             : ShoppingAwaiting.none;
+        _clearResolvedPolarity();
       case ShoppingIntent.paymentInquiry:
         awaiting = paymentMethod == null
             ? ShoppingAwaiting.paymentChoice
             : ShoppingAwaiting.none;
+        _clearResolvedPolarity();
       case ShoppingIntent.priceInquiry:
       case ShoppingIntent.comparison:
       case ShoppingIntent.discountInquiry:
       case ShoppingIntent.returnExchange:
       case ShoppingIntent.preference:
         awaiting = currentProduct == null ? ShoppingAwaiting.product : awaiting;
+        _clearResolvedPolarity();
       case ShoppingIntent.greeting:
       case ShoppingIntent.gratitude:
       case ShoppingIntent.clarification:
       case ShoppingIntent.unknown:
         break;
     }
+  }
+
+  void _clearResolvedPolarity() {
+    lastResolvedPending = null;
+    lastPolarity = SmartMockPolarity.none;
   }
 
   void _add(List<String> target, String value) {

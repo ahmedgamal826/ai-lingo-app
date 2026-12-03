@@ -1,4 +1,5 @@
 import '../../models/conversation_models.dart';
+import '../smart_mock_shared/smart_mock_dialogue.dart';
 import '../smart_mock_shared/smart_mock_level.dart';
 import 'job_interview_entities.dart';
 import 'job_interview_intents.dart';
@@ -44,16 +45,7 @@ class JobInterviewResponseGenerator {
         }
         return _projectQuestion(context, simple);
       case JobInterviewIntent.skills:
-        final skill = entities.skills.isNotEmpty
-            ? entities.skills.first
-            : (context.skills.isNotEmpty ? context.skills.last : 'that skill');
-        return _question(
-          context,
-          'skill-example-$skill',
-          simple
-              ? 'Good. How did you use $skill?'
-              : 'That is useful experience. Could you give me a specific example of how you used $skill?',
-        );
+        return _skillsReply(entities, context, simple);
       case JobInterviewIntent.projects:
         return _question(
           context,
@@ -130,12 +122,96 @@ class JobInterviewResponseGenerator {
         return simple
             ? 'You are welcome.'
             : 'You’re welcome. Thank you for your thoughtful answers.';
+      case JobInterviewIntent.affirmation:
+        return _affirmationReply(context, simple);
+      case JobInterviewIntent.rejection:
+        return _rejectionReply(context, simple);
       case JobInterviewIntent.clarification:
       case JobInterviewIntent.unknown:
-        return simple
-            ? 'I did not understand. Tell me about your work experience.'
-            : 'I didn’t quite understand that. Could you tell me a little more about your experience?';
+        return _contextualClarification(context, simple);
     }
+  }
+
+  String _skillsReply(
+    JobInterviewEntities entities,
+    JobInterviewSessionContext context,
+    bool simple,
+  ) {
+    final skill = entities.skills.isNotEmpty
+        ? entities.skills.first
+        : (context.skills.isNotEmpty ? context.skills.last : null);
+
+    if (skill != null && !context.confirmedSkills.contains(skill)) {
+      context.setPending(
+        SmartMockPendingQuestion(
+          id: 'skill_confirm',
+          expected: SmartMockExpectedAnswer.yesNo,
+          entityHint: skill,
+        ),
+      );
+      return _question(
+        context,
+        'skill-confirm-$skill',
+        simple
+            ? 'Have you worked with $skill before?'
+            : 'Have you worked with $skill before in a project or role?',
+      );
+    }
+
+    final confirmed = skill ?? 'that skill';
+    return _question(
+      context,
+      'skill-example-$confirmed',
+      simple
+          ? 'Good. How did you use $confirmed?'
+          : 'That is useful experience. Could you give me a specific example of how you used $confirmed?',
+    );
+  }
+
+  String _affirmationReply(JobInterviewSessionContext context, bool simple) {
+    final pending = context.lastResolvedPending;
+    if (pending?.id == 'skill_confirm') {
+      final skill = pending?.entityHint ?? 'that skill';
+      context.awaiting = JobInterviewAwaiting.skillExample;
+      return _question(
+        context,
+        'skill-example-$skill',
+        simple
+            ? 'Great. Can you give an example, or say how long?'
+            : 'Excellent. Could you share a brief example, or how long you have used $skill?',
+      );
+    }
+    return simple
+        ? 'Thank you. Please continue.'
+        : 'Thank you. Please tell me a little more about that.';
+  }
+
+  String _rejectionReply(JobInterviewSessionContext context, bool simple) {
+    final pending = context.lastResolvedPending;
+    if (pending?.id == 'skill_confirm') {
+      return simple
+          ? 'Okay. Which skills do you have?'
+          : 'No problem. Which skills would you say are your strongest for this role?';
+    }
+    return simple
+        ? 'Okay. What would you like to talk about?'
+        : 'Understood. What part of your background would you like to cover instead?';
+  }
+
+  String _contextualClarification(
+    JobInterviewSessionContext context,
+    bool simple,
+  ) {
+    final pending = context.pendingQuestion;
+    if (pending?.id == 'skill_confirm') {
+      final skill = pending?.entityHint ?? 'that skill';
+      return simple
+          ? 'Have you worked with $skill before?'
+          : 'Just to confirm — have you worked with $skill before?';
+    }
+    return simple
+        ? 'I did not understand. Tell me about your work experience.'
+        : 'I didn’t quite understand that. Could you tell me a little more about your experience?';
   }
 
   String _projectQuestion(JobInterviewSessionContext context, bool simple) {

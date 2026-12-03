@@ -1,16 +1,33 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_dimensions.dart';
 import '../widgets_core/custom_card.dart';
 
 class WeeklyActivityCard extends StatelessWidget {
-  const WeeklyActivityCard({super.key});
+  const WeeklyActivityCard({
+    super.key,
+    required this.weekRangeLabel,
+    required this.dailyMinutes,
+    required this.weeklyTotalMinutes,
+    this.percentChange,
+    this.isLoading = false,
+  });
+
+  final String weekRangeLabel;
+  final List<int> dailyMinutes;
+  final int weeklyTotalMinutes;
+  final int? percentChange;
+  final bool isLoading;
+
+  static const _labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
   @override
   Widget build(BuildContext context) {
-    const activityValues = [22.0, 42.0, 30.0, 54.0, 36.0, 47.0, 18.0];
-    const activityLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    final values = List<int>.from(
+      dailyMinutes.length == 7 ? dailyMinutes : List<int>.filled(7, 0),
+    );
+    final maxValue = values.fold<int>(0, (m, v) => v > m ? v : m);
+    final todayIndex = DateTime.now().weekday - DateTime.monday; // 0..6
 
     return CustomCard(
       backgroundColor: AppColors.white,
@@ -20,8 +37,8 @@ class WeeklyActivityCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            children: const [
-              Expanded(
+            children: [
+              const Expanded(
                 child: Text(
                   'Weekly activity',
                   style: TextStyle(
@@ -32,8 +49,8 @@ class WeeklyActivityCard extends StatelessWidget {
                 ),
               ),
               Text(
-                'Nov 9ΓÇô15',
-                style: TextStyle(
+                isLoading ? '--' : weekRangeLabel,
+                style: const TextStyle(
                   color: AppColors.primary,
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
@@ -45,29 +62,44 @@ class WeeklyActivityCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const Text(
-                '85 min',
-                style: TextStyle(
+              Text(
+                isLoading ? '-- min' : '$weeklyTotalMinutes min',
+                style: const TextStyle(
                   color: AppColors.textPrimary,
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(width: 7),
-              Transform.translate(
-                offset: const Offset(0, -4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Icon(Icons.arrow_upward, size: 10, color: AppColors.success),
-                    SizedBox(width: 2),
-                    Text(
-                      '18% from last week',
-                      style: TextStyle(color: AppColors.success, fontSize: 9),
-                    ),
-                  ],
+              if (!isLoading && percentChange != null) ...[
+                const SizedBox(width: 7),
+                Transform.translate(
+                  offset: const Offset(0, -4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        percentChange! >= 0
+                            ? Icons.arrow_upward
+                            : Icons.arrow_downward,
+                        size: 10,
+                        color: percentChange! >= 0
+                            ? AppColors.success
+                            : AppColors.danger,
+                      ),
+                      const SizedBox(width: 2),
+                      Text(
+                        '${percentChange!.abs()}% from last week',
+                        style: TextStyle(
+                          color: percentChange! >= 0
+                              ? AppColors.success
+                              : AppColors.danger,
+                          fontSize: 9,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
           const SizedBox(height: 10),
@@ -75,23 +107,29 @@ class WeeklyActivityCard extends StatelessWidget {
             height: 91,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
-              children: List.generate(activityValues.length, (index) {
-                final active = index == 3;
+              children: List.generate(7, (index) {
+                final minutes = values[index];
+                final barHeight = maxValue <= 0
+                    ? 4.0
+                    : (4.0 + (minutes / maxValue) * 62.0).clamp(4.0, 66.0);
+                final active = index == todayIndex;
                 return Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       Container(
-                        height: activityValues[index],
+                        height: isLoading ? 12 : barHeight,
                         width: 15,
                         decoration: BoxDecoration(
-                          color: active ? AppColors.primary : AppColors.primaryLight,
+                          color: active
+                              ? AppColors.primary
+                              : AppColors.primaryLight,
                           borderRadius: BorderRadius.circular(5),
                         ),
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        activityLabels[index],
+                        _labels[index],
                         style: const TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 9,

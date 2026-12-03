@@ -59,6 +59,7 @@ class MockConversationEvaluationService
         reason:
             'Your replies did not contain enough clear English to score yet. '
             'Try a full sentence related to the scenario.',
+        analyzedMessageIds: messages.map((m) => m.id).toList(),
       );
     }
 
@@ -212,6 +213,7 @@ class MockConversationEvaluationService
       hasSufficientEvidence: status != EvaluationStatus.insufficientData,
       status: status,
       strengthsSummary: displayFindings.isEmpty ? strengths : null,
+      analyzedMessageIds: messages.map((m) => m.id).toList(),
     );
   }
 
@@ -251,7 +253,12 @@ class MockConversationEvaluationService
     if (count >= 2 && scenarioKey != null) {
       final joined =
           userMessages.map((m) => m.text.toLowerCase()).join(' ');
-      return _topicPattern(scenarioKey).hasMatch(joined);
+      if (_topicPattern(scenarioKey).hasMatch(joined)) return true;
+    }
+    // Restaurant booking fragments: "4 people", "tomorrow at 8 pm".
+    if (scenarioKey != null &&
+        _hasRestaurantBookingEvidence(userMessages, scenarioKey)) {
+      return true;
     }
     return false;
   }
@@ -274,20 +281,57 @@ class MockConversationEvaluationService
       return words >= minTopicalWords && pattern.hasMatch(normalized);
     });
     if (topical) return true;
+    if (_hasRestaurantBookingEvidence(userMessages, scenarioKey)) {
+      return true;
+    }
     // Multiple turns only count when there is enough language to judge continuity.
     return userMessages.length >= conversationMinTurns &&
         countWords(userMessages) >= conversationMinWordsMultiTurn;
   }
 
+  /// Party size / date / clock replies are real restaurant practice turns.
+  static bool _hasRestaurantBookingEvidence(
+    List<ConversationMessage> userMessages,
+    String scenarioKey,
+  ) {
+    if (!scenarioKey.toLowerCase().contains('restaurant')) return false;
+    final joined = userMessages
+        .map(
+          (m) => EvaluationSpellingSupport.normalizeForTopic(
+            m.text,
+            scenarioKey,
+          ),
+        )
+        .join(' ');
+    if (userMessages.any((m) => isShortNumericAnswer(m.text))) return true;
+    if (RegExp(
+      r'\b\d{1,2}\s*(people|guests|persons?|of us)\b',
+    ).hasMatch(joined)) {
+      return true;
+    }
+    if (RegExp(
+      r'\b(today|tonight|tomorrow|this evening)\b',
+    ).hasMatch(joined)) {
+      return true;
+    }
+    if (RegExp(
+      r'\b\d{1,2}(?::\d{2})?\s*(am|pm|a\.m\.|p\.m\.)\b',
+    ).hasMatch(joined)) {
+      return true;
+    }
+    return false;
+  }
+
   static int _minTopicalWordsFor(String scenarioKey) {
     final key = scenarioKey.toLowerCase();
-    // Interview / social answers are often short but still assessable.
+    // Interview / social / restaurant booking answers are often short.
     if (key.contains('job') ||
         key.contains('interview') ||
         key.contains('career') ||
         key.contains('meeting') ||
         key.contains('people') ||
-        key.contains('daily')) {
+        key.contains('daily') ||
+        key.contains('restaurant')) {
       return 2;
     }
     return conversationMinTopicalWords;
@@ -357,7 +401,8 @@ class MockConversationEvaluationService
         r'\b(table|book\w*|reservation\w*|menu|order\w*|food\w*|drink\w*|'
         r'bill|dish\w*|allerg\w*|vegetarian|vegan|water|recommend\w*|'
         r'meat|beef|chicken|lamb|fish|seafood|eat\w*|prefer\w*|pizza|pasta|'
-        r'waiter|seat\w*)\b',
+        r'waiter|seat\w*|people|guests|persons?|tomorrow|tonight|today|'
+        r'evening|morning|pm|am)\b',
       );
     }
     if (key.contains('job') ||
@@ -407,6 +452,7 @@ class MockConversationEvaluationService
     required String levelLabel,
     required String levelCode,
     required String reason,
+    List<String> analyzedMessageIds = const [],
   }) {
     return ConversationEvaluation(
       overallScore: null,
@@ -432,6 +478,7 @@ class MockConversationEvaluationService
       levelCode: levelCode,
       hasSufficientEvidence: false,
       status: EvaluationStatus.insufficientData,
+      analyzedMessageIds: analyzedMessageIds,
     );
   }
 
@@ -664,8 +711,15 @@ class MockConversationEvaluationService
     final seenRuleIds = <String>{};
 
     void addFinding(GrammarCorrection finding) {
-      final key = finding.ruleId ??
-          '${finding.kind.name}:${finding.badgeLabel}:${finding.originalText}';
+      // Style tips: one card per rule (avoid repeating politeness tips).
+      // Grammar/spelling/vocab: one card per message + rule so each sentence
+      // with the same error type still appears.
+      final key = finding.kind == EvaluationFindingKind.style
+          ? (finding.ruleId ??
+              '${finding.kind.name}:${finding.badgeLabel}:${finding.originalText}')
+          : '${finding.ruleId ?? finding.kind.name}:'
+              '${finding.sourceMessageId ?? ''}:'
+              '${finding.originalText.toLowerCase()}';
       if (!seenRuleIds.add(key)) return;
       findings.add(finding);
     }
@@ -801,9 +855,81 @@ class MockConversationEvaluationService
                   'I have',
                 )
                 .replaceAll(RegExp(r'\bi are\b', caseSensitive: false), 'I am'),
-            explanation: 'Match the verb form to the subject "I".',
+            explanation:
+                'The subject "I" takes the base form "go", not "goes".',
             kind: EvaluationFindingKind.grammar,
             ruleId: 'grammar:subject_verb_agreement_i',
+            sourceMessageId: id,
+          ),
+        );
+      }
+
+      // "She don't like coffee" → "She doesn't like coffee"
+      final thirdPersonDont = RegExp(
+        r"\b(he|she|it)\s+don'?t\b",
+        caseSensitive: false,
+      );
+      if (thirdPersonDont.hasMatch(text)) {
+        addFinding(
+          GrammarCorrection(
+            badgeLabel: 'GRAMMAR · AGREEMENT',
+            originalText: text,
+            correctedText: text.replaceFirstMapped(
+              thirdPersonDont,
+              (m) {
+                final subject = m.group(1)!.toLowerCase();
+                final display = subject == 'he'
+                    ? 'He'
+                    : subject == 'she'
+                        ? 'She'
+                        : 'It';
+                // Preserve original casing of the first letter when possible.
+                final originalSubject = m.group(1)!;
+                final subjectOut = originalSubject[0] == originalSubject[0].toUpperCase()
+                    ? display
+                    : subject;
+                return "$subjectOut doesn't";
+              },
+            ),
+            explanation:
+                'Use "doesn\'t" with the third-person singular subjects '
+                '"he", "she", and "it".',
+            kind: EvaluationFindingKind.grammar,
+            ruleId: 'grammar:third_person_doesnt',
+            sourceMessageId: id,
+          ),
+        );
+      }
+
+      // "I am work in a company" → "I work in a company"
+      final amBareVerb = RegExp(
+        r"\b(i\s+am|i'm)\s+"
+        r'(work|go|live|study|eat|need|want|like|speak|come|leave)\b'
+        r'(?!\s+\w+ing\b)',
+        caseSensitive: false,
+      );
+      if (amBareVerb.hasMatch(text) &&
+          !RegExp(
+            r"\b(i\s+am|i'm)\s+(a|an|the|from|at|in|on|to|very|really)\b",
+            caseSensitive: false,
+          ).hasMatch(text)) {
+        addFinding(
+          GrammarCorrection(
+            badgeLabel: 'GRAMMAR · VERB FORM',
+            originalText: text,
+            correctedText: text.replaceFirstMapped(
+              amBareVerb,
+              (m) {
+                final verb = m.group(2)!;
+                return 'I $verb';
+              },
+            ),
+            explanation:
+                'Use the present simple here instead of "am" followed '
+                'directly by the base verb '
+                '(for example, "I work in a company").',
+            kind: EvaluationFindingKind.grammar,
+            ruleId: 'grammar:am_bare_verb',
             sourceMessageId: id,
           ),
         );
@@ -907,6 +1033,60 @@ class MockConversationEvaluationService
         );
       }
 
+      // "Tomoow atin 8 PM" → "atin" before a clock time → "at".
+      final atinBeforeTime = RegExp(
+        r'\batin\b(?=\s*\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?\b)',
+        caseSensitive: false,
+      );
+      if (atinBeforeTime.hasMatch(text)) {
+        addFinding(
+          GrammarCorrection(
+            badgeLabel: 'GRAMMAR · PREPOSITION',
+            originalText: text,
+            correctedText: text.replaceAll(
+              RegExp(r'\batin\b', caseSensitive: false),
+              'at',
+            ),
+            explanation:
+                'Use "at" before clock times '
+                '(for example, "at 8 PM").',
+            kind: EvaluationFindingKind.grammar,
+            ruleId: 'grammar:at_before_time',
+            sourceMessageId: id,
+          ),
+        );
+      }
+
+      // "I was eat meat" → "I was eating meat" (was/were + bare verb).
+      final wasWereBaseVerb = RegExp(
+        r'\b(was|were)\s+'
+        r'(eat|go|come|order|drink|buy|get|try|look|need|want|have|make|'
+        r'take|give|speak|tell|ask|see|watch|cook|pay|wait|sit|stand)\b',
+        caseSensitive: false,
+      );
+      if (wasWereBaseVerb.hasMatch(text)) {
+        addFinding(
+          GrammarCorrection(
+            badgeLabel: 'GRAMMAR · VERB FORM',
+            originalText: text,
+            correctedText: text.replaceFirstMapped(
+              wasWereBaseVerb,
+              (m) {
+                final aux = m.group(1)!;
+                final verb = m.group(2)!.toLowerCase();
+                return '$aux ${_toIngForm(verb)}';
+              },
+            ),
+            explanation:
+                'After "was" or "were", use the -ing form '
+                '(for example, "I was eating meat").',
+            kind: EvaluationFindingKind.grammar,
+            ruleId: 'grammar:was_were_ing',
+            sourceMessageId: id,
+          ),
+        );
+      }
+
       // "Yesterday I go to work" → "Yesterday I went to work"
       final pastWithBase = RegExp(
         r'\b(yesterday[^.?!]*)\b(i|we|they|he|she)\s+go\b',
@@ -987,6 +1167,33 @@ class MockConversationEvaluationService
     }
 
     return findings;
+  }
+
+  static String _toIngForm(String verb) {
+    const irregular = {
+      'eat': 'eating',
+      'have': 'having',
+      'make': 'making',
+      'take': 'taking',
+      'give': 'giving',
+      'come': 'coming',
+      'go': 'going',
+      'see': 'seeing',
+      'sit': 'sitting',
+      'get': 'getting',
+      'run': 'running',
+      'shop': 'shopping',
+    };
+    final lower = verb.toLowerCase();
+    final mapped = irregular[lower];
+    if (mapped != null) return mapped;
+    if (lower.endsWith('ie')) {
+      return '${lower.substring(0, lower.length - 2)}ying';
+    }
+    if (lower.endsWith('e') && !lower.endsWith('ee')) {
+      return '${lower.substring(0, lower.length - 1)}ing';
+    }
+    return '${lower}ing';
   }
 
   bool _includeStyleSuggestions(String levelCode) => !_isBeginner(levelCode);

@@ -6,9 +6,9 @@ import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_font_sizes.dart';
+import '../../../core/widgets/app_back_button.dart';
 import '../widgets_core/custom_button.dart';
 import '../widgets_core/custom_card.dart';
-import '../widgets_core/custom_icon_button.dart';
 
 /// Confirmation screen shown before removing a saved vocabulary word.
 class DeleteWordConfirmationView extends StatelessWidget {
@@ -29,25 +29,18 @@ class DeleteWordConfirmationView extends StatelessWidget {
         elevation: 0,
         toolbarHeight: 64,
         automaticallyImplyLeading: false,
-        titleSpacing: 16,
-        title: Row(
-          children: [
-            CustomIconButton(
-              icon: Icons.arrow_back,
-              color: AppColors.textPrimary,
-              size: 22,
-              onPressed: () => Navigator.pop(context, false),
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'Manage vocabulary',
-              style: TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: AppFontSizes.font16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
+        leadingWidth: 56,
+        titleSpacing: AppDimensions.spaceMd,
+        leading: AppBackButton(
+          onPressed: () => Navigator.pop(context, false),
+        ),
+        title: const Text(
+          'Manage vocabulary',
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: AppFontSizes.font16,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       body: SafeArea(

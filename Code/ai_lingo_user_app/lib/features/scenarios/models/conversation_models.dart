@@ -167,6 +167,7 @@ class ConversationEvaluation {
     this.hasSufficientEvidence = true,
     this.status = EvaluationStatus.evaluated,
     this.strengthsSummary,
+    this.analyzedMessageIds = const [],
   });
 
   /// Null when evidence is insufficient for a numeric overall score.
@@ -189,6 +190,20 @@ class ConversationEvaluation {
 
   /// Shown when there are no correction cards but strengths were observed.
   final String? strengthsSummary;
+
+  /// Chronological message ids that were present when this evaluation ran.
+  /// Used to invalidate stale results after new chat turns.
+  final List<String> analyzedMessageIds;
+
+  /// True when [currentIds] includes any message not covered by this result.
+  bool coversExactMessageIds(List<String> currentIds) {
+    if (analyzedMessageIds.isEmpty) return false;
+    if (analyzedMessageIds.length != currentIds.length) return false;
+    for (var i = 0; i < currentIds.length; i++) {
+      if (analyzedMessageIds[i] != currentIds[i]) return false;
+    }
+    return true;
+  }
 
   String get evaluationSubtitle =>
       '${categoryLabel.toUpperCase()} · ${levelLabel.toUpperCase()}';

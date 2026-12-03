@@ -1,6 +1,8 @@
 import '../../models/conversation_models.dart';
+import '../smart_mock_shared/smart_mock_dialogue.dart';
 import 'restaurant_entities.dart';
 import 'restaurant_intents.dart';
+import 'restaurant_knowledge.dart';
 import 'restaurant_session_context.dart';
 import 'restaurant_turn_delta.dart';
 
@@ -67,6 +69,12 @@ class RestaurantResponseGenerator {
             'We can practice a takeaway order, though I can\'t confirm this restaurant\'s real service. What would you like to go?',
         };
       case RestaurantIntent.deliveryInquiry:
+        context.setPending(
+          const SmartMockPendingQuestion(
+            id: 'takeaway_instead',
+            expected: SmartMockExpectedAnswer.yesNo,
+          ),
+        );
         return switch (complexity) {
           _ReplyComplexity.beginner =>
             'I cannot confirm delivery. Do you want takeaway instead?',
@@ -93,8 +101,14 @@ class RestaurantResponseGenerator {
           _ReplyComplexity.advanced =>
             'I\'m sorry about that. Tell me what went wrong and I\'ll help you phrase a calm complaint.',
         };
+      case RestaurantIntent.affirmation:
+        return _affirmationReply(context, complexity);
+      case RestaurantIntent.rejection:
+        return _rejectionReply(context, complexity);
+      case RestaurantIntent.choiceAnswer:
+        return _choiceAnswerReply(context, complexity);
       case RestaurantIntent.unknown:
-        return _clarification(complexity);
+        return _contextualClarification(context, complexity);
     }
   }
 
@@ -107,6 +121,287 @@ class RestaurantResponseGenerator {
       _ReplyComplexity.advanced =>
         'I\'m not sure I followed. Could you rephrase that for me?',
     };
+  }
+
+  String _contextualClarification(
+    RestaurantSessionContext context,
+    _ReplyComplexity complexity,
+  ) {
+    final pending = context.pendingQuestion;
+    if (pending?.id == 'suggest_dish') {
+      final food = pending!.entityHint ?? 'that';
+      return switch (complexity) {
+        _ReplyComplexity.beginner =>
+          'Would you like a $food dish suggestion, or something else?',
+        _ReplyComplexity.intermediate =>
+          'Would you like me to suggest a dish with $food, or would you prefer something else?',
+        _ReplyComplexity.advanced =>
+          'Shall I suggest a practice dish with $food, or would you rather choose another option?',
+      };
+    }
+    if (pending?.id == 'cooking_style') {
+      return switch (complexity) {
+        _ReplyComplexity.beginner =>
+          'Would you like it grilled or fried?',
+        _ReplyComplexity.intermediate =>
+          'Would you prefer grilled or fried?',
+        _ReplyComplexity.advanced =>
+          'Would you prefer grilled, or fried instead?',
+      };
+    }
+    if (pending?.id == 'meat_choice') {
+      return 'Do you prefer beef, chicken, or lamb?';
+    }
+    if (pending?.id == 'takeaway_instead') {
+      return switch (complexity) {
+        _ReplyComplexity.beginner =>
+          'Do you want takeaway instead, or something else?',
+        _ReplyComplexity.intermediate =>
+          'Would you like to practice takeaway instead, or ask about something else?',
+        _ReplyComplexity.advanced =>
+          'Shall we switch to a takeaway order, or would you prefer another topic?',
+      };
+    }
+    if (context.mentionedFoods.isNotEmpty) {
+      final food = context.mentionedFoods.last;
+      return switch (complexity) {
+        _ReplyComplexity.beginner =>
+          'Are we still talking about $food, or something else?',
+        _ReplyComplexity.intermediate =>
+          'Would you like me to suggest a $food dish, or would you prefer something else?',
+        _ReplyComplexity.advanced =>
+          'Shall we continue with $food, or would you like to change the topic?',
+      };
+    }
+    return _clarification(complexity);
+  }
+
+  String _affirmationReply(
+    RestaurantSessionContext context,
+    _ReplyComplexity complexity,
+  ) {
+    final pending = context.lastResolvedPending;
+    if (pending?.id == 'suggest_dish' ||
+        (pending == null && context.mentionedFoods.isNotEmpty)) {
+      final food = pending?.entityHint ??
+          (context.mentionedFoods.isNotEmpty
+              ? context.mentionedFoods.last
+              : 'that');
+      final dish = RestaurantKnowledge.suggestDish(food);
+      context.lastSuggestedDish = dish;
+      context.setPending(
+        SmartMockPendingQuestion(
+          id: 'cooking_style',
+          expected: SmartMockExpectedAnswer.choice,
+          entityHint: food,
+          choices: RestaurantKnowledge.cookingStyles,
+          meta: {'dish': dish},
+        ),
+      );
+      return switch (complexity) {
+        _ReplyComplexity.beginner =>
+          'Great! I recommend $dish. Would you like grilled or fried?',
+        _ReplyComplexity.intermediate =>
+          'Great! I recommend $dish. Would you prefer grilled or fried?',
+        _ReplyComplexity.advanced =>
+          'Wonderful — I\'d suggest $dish for practice. Would you prefer grilled or fried?',
+      };
+    }
+    if (pending?.id == 'takeaway_instead') {
+      context.awaiting = RestaurantAwaiting.orderChoice;
+      context.setPending(
+        const SmartMockPendingQuestion(
+          id: 'order_item',
+          expected: SmartMockExpectedAnswer.entity,
+        ),
+      );
+      return switch (complexity) {
+        _ReplyComplexity.beginner =>
+          'Okay. What food would you like to take away?',
+        _ReplyComplexity.intermediate =>
+          'Sure — what would you like to order to go?',
+        _ReplyComplexity.advanced =>
+          'Perfect. What would you like to practise ordering for takeaway?',
+      };
+    }
+    if (pending?.id == 'cooking_style') {
+      final dish = pending?.meta['dish'] ??
+          context.lastSuggestedDish ??
+          'that dish';
+      return switch (complexity) {
+        _ReplyComplexity.beginner =>
+          'Okay. $dish is a good choice. Anything else?',
+        _ReplyComplexity.intermediate =>
+          'Sounds good. $dish works well for practice. Anything else you\'d like to ask?',
+        _ReplyComplexity.advanced =>
+          'Noted. $dish is a solid practice pick. Is there anything else I can help with?',
+      };
+    }
+    if (pending?.id == 'table_or_menu') {
+      return switch (complexity) {
+        _ReplyComplexity.beginner =>
+          'Okay. How many people for the table?',
+        _ReplyComplexity.intermediate =>
+          'Sure — how many people should I note for the table?',
+        _ReplyComplexity.advanced =>
+          'Of course. How many guests should we note for the practice table?',
+      };
+    }
+    return switch (complexity) {
+      _ReplyComplexity.beginner => 'Okay. What would you like next?',
+      _ReplyComplexity.intermediate =>
+        'Sounds good. What would you like to practise next?',
+      _ReplyComplexity.advanced =>
+        'Understood. What would you like to cover next?',
+    };
+  }
+
+  String _rejectionReply(
+    RestaurantSessionContext context,
+    _ReplyComplexity complexity,
+  ) {
+    final pending = context.lastResolvedPending;
+    if (pending?.id == 'suggest_dish') {
+      final food = pending?.entityHint;
+      if (food != null) {
+        context.rejectedSuggestions.add(food);
+      }
+      context.setPending(
+        const SmartMockPendingQuestion(
+          id: 'order_item',
+          expected: SmartMockExpectedAnswer.entity,
+        ),
+      );
+      context.awaiting = RestaurantAwaiting.orderChoice;
+      return switch (complexity) {
+        _ReplyComplexity.beginner =>
+          'No problem. What food do you want instead?',
+        _ReplyComplexity.intermediate =>
+          'No problem. What would you prefer instead?',
+        _ReplyComplexity.advanced =>
+          'Of course — what would you rather practise ordering instead?',
+      };
+    }
+    if (pending?.id == 'takeaway_instead') {
+      return switch (complexity) {
+        _ReplyComplexity.beginner =>
+          'Okay. What else can I help with?',
+        _ReplyComplexity.intermediate =>
+          'Alright. Would you like help with the menu, a table, or something else?',
+        _ReplyComplexity.advanced =>
+          'Understood. We can practise the menu, a table booking, or another restaurant phrase instead.',
+      };
+    }
+    if (pending?.id == 'cooking_style') {
+      return switch (complexity) {
+        _ReplyComplexity.beginner =>
+          'Okay. Would you like a different dish?',
+        _ReplyComplexity.intermediate =>
+          'No problem. Would you like a different dish suggestion?',
+        _ReplyComplexity.advanced =>
+          'Fair enough. Shall I suggest a different practice dish?',
+      };
+    }
+    return switch (complexity) {
+      _ReplyComplexity.beginner => 'Okay. What would you like instead?',
+      _ReplyComplexity.intermediate =>
+        'No problem. What would you like to do instead?',
+      _ReplyComplexity.advanced =>
+        'Understood. What would you prefer to practise instead?',
+    };
+  }
+
+  String _choiceAnswerReply(
+    RestaurantSessionContext context,
+    _ReplyComplexity complexity,
+  ) {
+    final pending = context.lastResolvedPending;
+    final choice = context.lastChoice ?? context.preferredCookingStyle;
+
+    if (pending?.id == 'cooking_style' ||
+        (choice != null &&
+            RestaurantKnowledge.cookingStyles.contains(choice))) {
+      final food = pending?.entityHint ??
+          (context.mentionedFoods.isNotEmpty
+              ? context.mentionedFoods.last
+              : 'fish');
+      final dish = pending?.meta['dish'] ??
+          context.lastSuggestedDish ??
+          RestaurantKnowledge.suggestDish(food);
+      final style = choice ?? 'grilled';
+      context.preferredCookingStyle = style;
+      context.lastSuggestedDish = dish;
+      context.clearPending();
+      return switch (complexity) {
+        _ReplyComplexity.beginner =>
+          'Perfect. A $style option with $food is a good choice. Want to know how it is prepared?',
+        _ReplyComplexity.intermediate =>
+          'Perfect — we\'ll keep the $food recommendation $style. Would you like to know how it is prepared?',
+        _ReplyComplexity.advanced =>
+          'Excellent. Keeping it $style works well with $food. Would you like a short practice phrase for how it\'s prepared?',
+      };
+    }
+
+    if (pending?.id == 'meat_choice' ||
+        (choice != null &&
+            const {'beef', 'chicken', 'lamb'}.contains(choice))) {
+      final meat = choice ?? 'chicken';
+      if (!context.mentionedFoods.contains(meat)) {
+        context.mentionedFoods.add(meat);
+      }
+      final dish = RestaurantKnowledge.suggestDish(meat);
+      context.lastSuggestedDish = dish;
+      context.setPending(
+        SmartMockPendingQuestion(
+          id: 'cooking_style',
+          expected: SmartMockExpectedAnswer.choice,
+          entityHint: meat,
+          choices: RestaurantKnowledge.cookingStyles,
+          meta: {'dish': dish},
+        ),
+      );
+      return switch (complexity) {
+        _ReplyComplexity.beginner =>
+          'Got it — $meat. I recommend $dish. Grilled or fried?',
+        _ReplyComplexity.intermediate =>
+          'Great choice. I recommend $dish. Would you prefer grilled or fried?',
+        _ReplyComplexity.advanced =>
+          'Noted — $meat. I\'d suggest $dish. Would you prefer grilled or fried?',
+      };
+    }
+
+    if (pending?.id == 'table_or_menu') {
+      final picked = choice ?? '';
+      if (picked.contains('menu')) {
+        context.topic = RestaurantTopic.ordering;
+        context.awaiting = RestaurantAwaiting.orderChoice;
+        context.setPending(
+          const SmartMockPendingQuestion(
+            id: 'order_item',
+            expected: SmartMockExpectedAnswer.entity,
+          ),
+        );
+        return switch (complexity) {
+          _ReplyComplexity.beginner =>
+            'Sure. What food do you like?',
+          _ReplyComplexity.intermediate =>
+            'Sure — we can practise the menu. What kind of dish do you want?',
+          _ReplyComplexity.advanced =>
+            'Of course. What are you craving from the practice menu?',
+        };
+      }
+      context.topic = RestaurantTopic.reservation;
+      context.awaiting = RestaurantAwaiting.partySize;
+      return switch (complexity) {
+        _ReplyComplexity.beginner => 'Okay. How many people for the table?',
+        _ReplyComplexity.intermediate =>
+          'Sure — how many people should I note for the table?',
+        _ReplyComplexity.advanced =>
+          'Of course. How many guests should we note for the practice table?',
+      };
+    }
+
+    return _affirmationReply(context, complexity);
   }
 
   String _greetingReply(
@@ -135,6 +430,13 @@ class RestaurantResponseGenerator {
           'Welcome back. Your practice request for ${context.reservationSummary} is still noted. What would you like next?',
       };
     }
+    context.setPending(
+      const SmartMockPendingQuestion(
+        id: 'table_or_menu',
+        expected: SmartMockExpectedAnswer.choice,
+        choices: ['table', 'menu', 'reservation', 'book'],
+      ),
+    );
     return switch (complexity) {
       _ReplyComplexity.beginner =>
         'Hello! Would you like a table or the menu?',
@@ -411,6 +713,16 @@ class RestaurantResponseGenerator {
     final reservationTail = _reservationContinuationTail(context, complexity);
 
     if (food == 'meat') {
+      // Reservation follow-ups take priority over a yes/no dish suggest.
+      if (reservationTail == null) {
+        context.setPending(
+          const SmartMockPendingQuestion(
+            id: 'meat_choice',
+            expected: SmartMockExpectedAnswer.choice,
+            choices: ['beef', 'chicken', 'lamb'],
+          ),
+        );
+      }
       final base = switch (complexity) {
         _ReplyComplexity.beginner =>
           'Of course! Do you prefer beef, chicken, or lamb?',
@@ -423,6 +735,16 @@ class RestaurantResponseGenerator {
     }
 
     if (food != null) {
+      if (reservationTail == null &&
+          !context.rejectedSuggestions.contains(food)) {
+        context.setPending(
+          SmartMockPendingQuestion(
+            id: 'suggest_dish',
+            expected: SmartMockExpectedAnswer.yesNo,
+            entityHint: food,
+          ),
+        );
+      }
       final base = switch (complexity) {
         _ReplyComplexity.beginner =>
           'Got it. Would you like me to suggest a dish with $food?',
@@ -434,6 +756,13 @@ class RestaurantResponseGenerator {
       return reservationTail == null ? base : '$base $reservationTail';
     }
 
+    context.setPending(
+      const SmartMockPendingQuestion(
+        id: 'order_item',
+        expected: SmartMockExpectedAnswer.entity,
+      ),
+    );
+    context.awaiting = RestaurantAwaiting.orderChoice;
     final base = switch (complexity) {
       _ReplyComplexity.beginner =>
         'You can choose pizza, pasta, salad, or fish. What do you want?',

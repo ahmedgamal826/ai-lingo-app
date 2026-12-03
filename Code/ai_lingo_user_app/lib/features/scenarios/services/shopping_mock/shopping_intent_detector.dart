@@ -1,3 +1,4 @@
+import '../smart_mock_shared/smart_mock_dialogue.dart';
 import '../smart_mock_shared/smart_mock_text_normalizer.dart';
 import 'shopping_entities.dart';
 import 'shopping_intents.dart';
@@ -13,8 +14,28 @@ class ShoppingIntentDetector {
     required ShoppingSessionContext context,
   }) {
     final text = SmartMockTextNormalizer.normalize(rawMessage);
-    if (SmartMockTextNormalizer.isLowSignal(rawMessage) ||
-        isGibberish(text, entities)) {
+    if (SmartMockTextNormalizer.isLowSignal(rawMessage)) {
+      return ShoppingIntent.unknown;
+    }
+
+    // Resolve pending AI questions before isolated keyword matching.
+    final pending = context.pendingQuestion;
+    if (pending != null) {
+      if (pending.expected == SmartMockExpectedAnswer.yesNo ||
+          pending.expected == SmartMockExpectedAnswer.choice) {
+        final polarity = SmartMockDialogue.polarityOf(rawMessage);
+        if (polarity == SmartMockPolarity.affirmative &&
+            SmartMockDialogue.isMostlyPolar(rawMessage)) {
+          return ShoppingIntent.affirmation;
+        }
+        if (polarity == SmartMockPolarity.negative &&
+            SmartMockDialogue.isMostlyPolar(rawMessage)) {
+          return ShoppingIntent.rejection;
+        }
+      }
+    }
+
+    if (isGibberish(text, entities)) {
       return ShoppingIntent.unknown;
     }
     if (_has(text, ShoppingKnowledge.gratitude)) {
@@ -94,6 +115,14 @@ class ShoppingIntentDetector {
       'want',
       'need',
       'have',
+      'yes',
+      'no',
+      'yeah',
+      'yep',
+      'nope',
+      'sure',
+      'ok',
+      'okay',
     };
     if (words.any(
       (word) => word.length >= 4 && !RegExp(r'[aeiouy]').hasMatch(word),

@@ -1,7 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../progress/services/learner_progress_service.dart';
-import '../models/learner_profile_model.dart';
+import '../services/profile_storge.dart';
 import 'learner_profile_state.dart';
 
 class LearnerProfileCubit extends Cubit<LearnerProfileState> {
@@ -61,5 +61,10 @@ class LearnerProfileCubit extends Cubit<LearnerProfileState> {
 
   void markNotificationsRead() => emit(state.copyWith(notificationsRead: true));
   void clearMessage() => emit(state.copyWith(clearMessage: true));
-  void logout() => emit(state.copyWith(message: 'You have been logged out.'));
+
+  Future<void> logout() async {
+    await ProfileStorage.clear();
+    LearnerProgressService.instance.clear();
+    emit(state.copyWith(message: 'You have been logged out.'));
+  }
 }

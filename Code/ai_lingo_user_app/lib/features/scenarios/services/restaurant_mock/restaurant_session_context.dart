@@ -1,5 +1,7 @@
+import '../smart_mock_shared/smart_mock_dialogue.dart';
 import 'restaurant_entities.dart';
 import 'restaurant_intents.dart';
+import 'restaurant_knowledge.dart';
 import 'restaurant_text_normalizer.dart';
 import 'restaurant_turn_delta.dart';
 
@@ -21,6 +23,25 @@ class RestaurantSessionContext {
   RestaurantAwaiting awaiting = RestaurantAwaiting.none;
   RestaurantIntent? lastIntent;
 
+  /// Question the AI just asked that expects a short contextual answer.
+  SmartMockPendingQuestion? pendingQuestion;
+
+  /// Pending question resolved by the latest affirmation / rejection / choice.
+  SmartMockPendingQuestion? lastResolvedPending;
+
+  SmartMockPolarity lastPolarity = SmartMockPolarity.none;
+
+  /// Matched choice token for [RestaurantIntent.choiceAnswer].
+  String? lastChoice;
+
+  /// Cooking style confirmed for a suggested dish (grilled / fried…).
+  String? preferredCookingStyle;
+
+  /// Last dish suggestion offered in practice (not a real menu item claim).
+  String? lastSuggestedDish;
+
+  final List<String> rejectedSuggestions = [];
+
   int? guestCount;
   String? dateExpression;
   String? timeExpression;
@@ -38,6 +59,14 @@ class RestaurantSessionContext {
 
   static String normalizeValue(String value) =>
       RestaurantTextNormalizer.normalize(value);
+
+  void setPending(SmartMockPendingQuestion question) {
+    pendingQuestion = question;
+  }
+
+  void clearPending() {
+    pendingQuestion = null;
+  }
 
   ReservationTurnDelta applyTurn({
     required RestaurantIntent intent,
@@ -82,12 +111,34 @@ class RestaurantSessionContext {
     }
 
     switch (intent) {
+      case RestaurantIntent.affirmation:
+      case RestaurantIntent.rejection:
+      case RestaurantIntent.choiceAnswer:
+        lastResolvedPending = pendingQuestion;
+        lastPolarity = SmartMockDialogue.polarityOf(rawMessage);
+        if (intent == RestaurantIntent.choiceAnswer) {
+          lastChoice = SmartMockDialogue.matchChoice(
+                rawMessage,
+                pendingQuestion?.choices.isNotEmpty == true
+                    ? pendingQuestion!.choices
+                    : RestaurantKnowledge.cookingStyles,
+              );
+          if (lastChoice != null &&
+              (pendingQuestion?.id == 'cooking_style' ||
+                  RestaurantKnowledge.cookingStyles.contains(lastChoice))) {
+            preferredCookingStyle = lastChoice;
+          }
+        } else {
+          lastChoice = null;
+        }
+        pendingQuestion = null;
       case RestaurantIntent.reservationRequest:
       case RestaurantIntent.reservationPartySize:
       case RestaurantIntent.reservationDate:
       case RestaurantIntent.reservationTime:
         topic = RestaurantTopic.reservation;
         awaiting = _nextReservationAwaiting();
+        _clearResolvedPolarity();
       case RestaurantIntent.menuInquiry:
       case RestaurantIntent.foodRecommendation:
       case RestaurantIntent.ingredientInquiry:
@@ -111,24 +162,30 @@ class RestaurantSessionContext {
               ? RestaurantAwaiting.orderChoice
               : RestaurantAwaiting.none;
         }
+        _clearResolvedPolarity();
       case RestaurantIntent.allergyInquiry:
         topic = RestaurantTopic.ordering;
         awaiting = allergies.isEmpty
             ? RestaurantAwaiting.allergyDetails
             : RestaurantAwaiting.none;
+        _clearResolvedPolarity();
       case RestaurantIntent.drinkInquiry:
         topic = RestaurantTopic.drinks;
         awaiting = RestaurantAwaiting.none;
+        _clearResolvedPolarity();
       case RestaurantIntent.paymentInquiry:
         topic = RestaurantTopic.payment;
         awaiting = RestaurantAwaiting.none;
+        _clearResolvedPolarity();
       case RestaurantIntent.complaint:
         topic = RestaurantTopic.complaint;
         awaiting = RestaurantAwaiting.none;
+        _clearResolvedPolarity();
       case RestaurantIntent.takeawayRequest:
       case RestaurantIntent.deliveryInquiry:
         topic = RestaurantTopic.ordering;
         awaiting = RestaurantAwaiting.none;
+        _clearResolvedPolarity();
       case RestaurantIntent.greeting:
       case RestaurantIntent.gratitude:
       case RestaurantIntent.clarification:
@@ -138,6 +195,12 @@ class RestaurantSessionContext {
     }
 
     return lastReservationDelta;
+  }
+
+  void _clearResolvedPolarity() {
+    lastResolvedPending = null;
+    lastPolarity = SmartMockPolarity.none;
+    lastChoice = null;
   }
 
   EntityChangeKind _classifyIntChange(int? previous, int? incoming) {

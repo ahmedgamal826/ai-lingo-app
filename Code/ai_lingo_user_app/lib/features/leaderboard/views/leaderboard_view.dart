@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
-import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../core/widgets/custom_app_bar.dart';
+import '../../../core/widgets/app_back_button.dart';
 import '../../home/core/widgets/custom_bottom_nav_bar.dart';
 import '../../home/views/main_shell_view.dart';
+import '../core/widgets/custom_app_bar.dart';
+import '../models/leaderboard_models.dart';
 import '../viewmodels/leaderboard_cubit.dart';
 import '../viewmodels/leaderboard_state.dart';
 import '../widgets/leaderboard_period_tabs.dart';
@@ -60,58 +60,99 @@ class _LeaderboardViewBody extends StatelessWidget {
             height: AppDimensions.appBarHeightLg,
             leadingWidth: 56,
             titleSpacing: AppDimensions.spaceMd,
-            leading: Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: Material(
-                color: Colors.transparent,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => Navigator.of(context).maybePop(),
-                  splashColor: AppColors.primary.withValues(alpha: 0.16),
-                  highlightColor: AppColors.primaryLight.withValues(alpha: 0.7),
-                  child: SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Center(
-                      child: SvgPicture.asset(
-                        AppAssets.arrowLeft,
-                        width: AppDimensions.navIconSize,
-                        height: AppDimensions.navIconSize,
-                        fit: BoxFit.contain,
-                        alignment: Alignment.center,
-                      ),
+            leading: const AppBackButton(),
+          ),
+          body: RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: () => context.read<LeaderboardCubit>().load(),
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimensions.screenPadding,
+                    AppDimensions.screenPadding,
+                    AppDimensions.screenPadding,
+                    0,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: LeaderboardPeriodTabs(
+                      period: state.period,
+                      onChanged: context.read<LeaderboardCubit>().selectPeriod,
                     ),
                   ),
                 ),
-              ),
-            ),
-          ),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AppDimensions.screenPadding,
-              AppDimensions.screenPadding,
-              AppDimensions.screenPadding,
-              AppDimensions.spaceXl,
-            ),
-            children: [
-              LeaderboardPeriodTabs(
-                period: state.period,
-                onChanged: context.read<LeaderboardCubit>().selectPeriod,
-              ),
-              const SizedBox(height: AppDimensions.spaceLg),
-              LeaderboardPodiumCard(
-                caption: state.podiumCaption,
-                topLearners: state.topLearners,
-              ),
-              const SizedBox(height: AppDimensions.spaceLg),
-              const LeaderboardTableHeader(),
-              const SizedBox(height: AppDimensions.spaceSm),
-              for (var i = 0; i < state.ranking.length; i++) ...[
-                if (i > 0) const SizedBox(height: AppDimensions.spaceXs),
-                LeaderboardRankingRow(entry: state.ranking[i]),
+                if (state.status == LeaderboardStatus.loading)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppDimensions.screenPadding,
+                      AppDimensions.spaceLg,
+                      AppDimensions.screenPadding,
+                      AppDimensions.spaceXl,
+                    ),
+                    sliver: SliverList(
+                      delegate: SliverChildListDelegate([
+                        if (state.status == LeaderboardStatus.error)
+                          _MessageCard(
+                            title: 'Could not load leaderboard',
+                            body: state.errorMessage ??
+                                'Something went wrong. Please try again.',
+                            actionLabel: 'Retry',
+                            onAction: () =>
+                                context.read<LeaderboardCubit>().load(),
+                          )
+                        else if (state.status == LeaderboardStatus.empty ||
+                            (state.topLearners.isEmpty &&
+                                state.ranking.isEmpty))
+                          _MessageCard(
+                            title: state.sourceCollectionEmpty
+                                ? 'Rankings are not available yet'
+                                : (state.isWeekly
+                                    ? 'No weekly rankings yet'
+                                    : 'No overall rankings yet'),
+                            body: state.sourceCollectionEmpty
+                                ? 'No public rankings yet. Complete a weekly quiz to '
+                                    'appear here. Rankings use public leaderboard data '
+                                    'only — other learners’ private profiles are never read.'
+                                : (state.isWeekly
+                                    ? 'No weekly quiz scores for this week yet. '
+                                        'Overall points are not used on this tab.'
+                                    : 'No overall ranking entries yet. '
+                                        'Complete a weekly quiz to earn points.'),
+                            actionLabel: 'Refresh',
+                            onAction: () =>
+                                context.read<LeaderboardCubit>().load(),
+                          )
+                        else ...[
+                          LeaderboardPodiumCard(
+                            caption: state.podiumCaption,
+                            topLearners: state.topLearners,
+                          ),
+                          const SizedBox(height: AppDimensions.spaceLg),
+                          if (state.ranking.isNotEmpty) ...[
+                            const LeaderboardTableHeader(),
+                            const SizedBox(height: AppDimensions.spaceSm),
+                            for (var i = 0; i < state.ranking.length; i++) ...[
+                              if (i > 0)
+                                const SizedBox(height: AppDimensions.spaceXs),
+                              LeaderboardRankingRow(entry: state.ranking[i]),
+                            ],
+                          ],
+                        ],
+                      ]),
+                    ),
+                  ),
               ],
-            ],
+            ),
           ),
           bottomNavigationBar: CustomBottomNavBar(
             currentIndex: state.selectedNavIndex,
@@ -120,6 +161,52 @@ class _LeaderboardViewBody extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _MessageCard extends StatelessWidget {
+  const _MessageCard({
+    required this.title,
+    required this.body,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  final String title;
+  final String body;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
+        border: Border.all(color: AppColors.indicatorInactive),
+      ),
+      child: Column(
+        children: [
+          Text(title, style: AppTextStyles.cardTitle, textAlign: TextAlign.center),
+          const SizedBox(height: 8),
+          Text(
+            body,
+            style: AppTextStyles.bodySecondary.copyWith(height: 1.45),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 16),
+          TextButton(
+            onPressed: onAction,
+            child: Text(
+              actionLabel,
+              style: AppTextStyles.link.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

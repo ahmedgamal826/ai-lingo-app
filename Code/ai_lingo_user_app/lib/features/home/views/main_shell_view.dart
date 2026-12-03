@@ -6,6 +6,7 @@ import '../../../core/constants/app_strings.dart';
 import '../../profile/viewmodels/learner_profile_cubit.dart';
 import '../../profile/viewmodels/learner_profile_state.dart';
 import '../../profile/views/profile_view.dart';
+import '../../progress/viewmodels/progress_cubit.dart';
 import '../../progress/views/progress_view.dart';
 import '../../vocabulary/views/vocabulary_view.dart';
 import '../../scenarios/views/scenarios_view.dart';
@@ -60,6 +61,7 @@ class MainShellView extends StatefulWidget {
 class _MainShellViewState extends State<MainShellView> {
   int _selectedIndex = 0;
   late final HomeCubit _homeCubit;
+  late final ProgressCubit _progressCubit;
 
   late final List<Widget> _pages;
 
@@ -68,11 +70,12 @@ class _MainShellViewState extends State<MainShellView> {
     super.initState();
     final profile = context.read<LearnerProfileCubit>().state.profile;
     _homeCubit = HomeCubit(profile: profile);
+    _progressCubit = ProgressCubit();
     _pages = [
       HomeView(showBottomNav: false, cubit: _homeCubit),
       const ScenariosView(showBottomNav: false),
       const VocabularyView(showBottomNav: false),
-      const ProgressView(showBottomNav: false),
+      ProgressView(showBottomNav: false, cubit: _progressCubit),
       const ProfileView(),
     ];
   }
@@ -80,6 +83,7 @@ class _MainShellViewState extends State<MainShellView> {
   @override
   void dispose() {
     _homeCubit.close();
+    _progressCubit.close();
     super.dispose();
   }
 
@@ -92,6 +96,8 @@ class _MainShellViewState extends State<MainShellView> {
         context.read<LearnerProfileCubit>().state.profile,
       );
       _homeCubit.refreshHomeData();
+    } else if (index == 3) {
+      _progressCubit.refresh();
     }
   }
 

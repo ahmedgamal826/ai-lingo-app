@@ -1,61 +1,73 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../services/user_complaints_service.dart';
 import '../viewmodels/user_complaints_cubit.dart';
 import '../widgets/profile_components.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_dimensions.dart';
-import '../../../core/theme/app_font_sizes.dart';
 
 class ComplaintDetailsView extends StatelessWidget {
   const ComplaintDetailsView({super.key});
+
   @override
   Widget build(BuildContext context) {
     final id = ModalRoute.of(context)?.settings.arguments as String?;
     if (id == null || id.isEmpty) {
-      return ProfilePage(
+      return const ProfilePage(
         title: 'Complaint details',
-        child: const ProfileBody(child: Text('Complaint not found.')),
+        child: ProfileBody(child: Text('Complaint not found.')),
       );
     }
+
     return StreamBuilder<UserComplaint?>(
       stream: context.read<UserComplaintsCubit>().watchById(id),
       builder: (context, snapshot) {
-        if (snapshot.hasError)
+        if (snapshot.hasError) {
           return ProfilePage(
             title: 'Complaint details',
             child: ProfileBody(
-              child: Text('Could not load complaint: ${snapshot.error}'),
+              child: Text(
+                'Could not load complaint: ${snapshot.error}',
+                style: AppTextStyles.bodySecondary,
+              ),
             ),
           );
-        if (!snapshot.hasData)
-          return ProfilePage(
+        }
+        if (!snapshot.hasData) {
+          return const ProfilePage(
             title: 'Complaint details',
-            child: const ProfileBody(
+            child: ProfileBody(
               child: Center(child: CircularProgressIndicator()),
             ),
           );
+        }
+
         final item = snapshot.data;
-        if (item == null)
-          return ProfilePage(
+        if (item == null) {
+          return const ProfilePage(
             title: 'Complaint details',
-            child: const ProfileBody(child: Text('Complaint not found.')),
+            child: ProfileBody(child: Text('Complaint not found.')),
           );
+        }
+
         final status = item.status == 'resolved'
             ? 'Solved'
             : item.status == 'inProgress'
-            ? 'In Progress'
-            : 'Pending';
+                ? 'In Progress'
+                : 'Pending';
         final color = item.status == 'resolved'
             ? AppColors.success
             : item.status == 'inProgress'
-            ? AppColors.primary
-            : AppColors.warning;
+                ? AppColors.primary
+                : AppColors.warning;
         final background = item.status == 'resolved'
             ? AppColors.successLight
             : item.status == 'inProgress'
-            ? AppColors.primaryLight
-            : AppColors.warningLight;
+                ? AppColors.primaryLight
+                : AppColors.warningLight;
+
         return ProfilePage(
           title: 'Request #${item.id}',
           child: ProfileBody(
@@ -66,101 +78,80 @@ class ComplaintDetailsView extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
+                      horizontal: 10,
+                      vertical: 5,
                     ),
                     decoration: BoxDecoration(
                       color: background,
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius:
+                          BorderRadius.circular(AppDimensions.radiusFull),
                     ),
                     child: Text(
                       status,
                       style: TextStyle(
-                        fontSize: AppFontSizes.font9,
+                        fontSize: 11,
                         color: color,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: AppDimensions.spaceSm),
+                const SizedBox(height: AppDimensions.spaceMd),
                 Text(
                   item.title,
-                  style: const TextStyle(
-                    fontSize: AppFontSizes.font17,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: AppTextStyles.greeting.copyWith(fontSize: 18),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   'Request #${item.id}  •  ${item.category}',
-                  style: const TextStyle(
-                    fontSize: AppFontSizes.font10,
-                    color: AppColors.textSecondary,
-                  ),
+                  style: AppTextStyles.meta,
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: AppDimensions.spaceLg),
                 ProfileCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Your message',
-                        style: TextStyle(
-                          fontSize: AppFontSizes.font11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
+                        style: AppTextStyles.cardTitle.copyWith(fontSize: 13),
                       ),
                       const SizedBox(height: AppDimensions.spaceSm),
                       Text(
                         item.description,
-                        style: const TextStyle(
-                          fontSize: AppFontSizes.font11,
-                          height: 1.6,
-                          color: AppColors.textSecondary,
+                        style: AppTextStyles.bodySecondary.copyWith(
+                          height: 1.55,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 if (item.adminReply != null &&
                     item.adminReply!.trim().isNotEmpty)
                   ProfileCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Support team',
-                          style: TextStyle(
-                            fontSize: AppFontSizes.font11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
+                          style: AppTextStyles.cardTitle.copyWith(fontSize: 13),
                         ),
                         const SizedBox(height: AppDimensions.spaceSm),
                         Text(
                           item.adminReply!,
-                          style: const TextStyle(
-                            fontSize: AppFontSizes.font11,
-                            height: 1.6,
-                            color: AppColors.textSecondary,
+                          style: AppTextStyles.bodySecondary.copyWith(
+                            height: 1.55,
                           ),
                         ),
                       ],
                     ),
                   )
                 else
-                  const Text(
+                  Text(
                     'The support team has not replied yet.',
-                    style: TextStyle(
-                      fontSize: AppFontSizes.font10,
-                      color: AppColors.textSecondary,
-                    ),
+                    style: AppTextStyles.bodySecondary,
                   ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
                 PrimaryButton(
                   label: 'Back to My Requests',
                   onPressed: () => Navigator.pushReplacementNamed(

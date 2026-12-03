@@ -63,7 +63,13 @@ class LeaderboardRankingRow extends StatelessWidget {
               children: [
                 CustomText(
                   entry.name,
-                  style: AppTextStyles.rankingName,
+                  style: AppTextStyles.rankingName.copyWith(
+                    fontWeight:
+                        isCurrent ? FontWeight.w700 : FontWeight.w600,
+                    color: isCurrent
+                        ? AppColors.primary
+                        : AppColors.textPrimary,
+                  ),
                   maxLines: 1,
                 ),
                 if (isCurrent)

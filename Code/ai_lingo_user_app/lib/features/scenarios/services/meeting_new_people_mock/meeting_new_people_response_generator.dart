@@ -1,4 +1,5 @@
 import '../../models/conversation_models.dart';
+import '../smart_mock_shared/smart_mock_dialogue.dart';
 import '../smart_mock_shared/smart_mock_level.dart';
 import 'meeting_new_people_entities.dart';
 import 'meeting_new_people_intents.dart';
@@ -89,6 +90,14 @@ class MeetingNewPeopleResponseGenerator {
               : 'That sounds like an interesting place. What do you enjoy most about it?',
         );
       case MeetingNewPeopleIntent.socialActivities:
+        if (simple) {
+          context.setPending(
+            const SmartMockPendingQuestion(
+              id: 'activity_frequency',
+              expected: SmartMockExpectedAnswer.yesNo,
+            ),
+          );
+        }
         return _question(
           context,
           'activity-experience',
@@ -104,13 +113,60 @@ class MeetingNewPeopleResponseGenerator {
         return simple
             ? 'You’re welcome. It was nice talking with you.'
             : 'You’re welcome. I’m enjoying getting to know you.';
+      case MeetingNewPeopleIntent.affirmation:
+        return _affirmationReply(context, simple);
+      case MeetingNewPeopleIntent.rejection:
+        return _rejectionReply(context, simple);
       case MeetingNewPeopleIntent.clarification:
         return simple
             ? 'Of course. I was asking what you enjoy doing.'
             : 'Of course. I meant: what activities or interests do you enjoy in your free time?';
       case MeetingNewPeopleIntent.unknown:
-        return 'Could you tell me a little more about that?';
+        return _contextualClarification(context, simple);
     }
+  }
+
+  String _affirmationReply(
+    MeetingNewPeopleSessionContext context,
+    bool simple,
+  ) {
+    final pending = context.lastResolvedPending;
+    if (pending?.id == 'activity_frequency') {
+      return simple
+          ? 'That’s great! What do you enjoy most about it?'
+          : 'That’s great! What do you enjoy most about it?';
+    }
+    return simple
+        ? 'That’s nice. Tell me more.'
+        : 'That’s great to hear. Tell me a little more.';
+  }
+
+  String _rejectionReply(
+    MeetingNewPeopleSessionContext context,
+    bool simple,
+  ) {
+    final pending = context.lastResolvedPending;
+    if (pending?.id == 'activity_frequency') {
+      return simple
+          ? 'No problem. What do you enjoy instead?'
+          : 'No problem. What do you enjoy instead?';
+    }
+    return simple
+        ? 'Okay. What else do you enjoy?'
+        : 'Understood. What else do you enjoy doing?';
+  }
+
+  String _contextualClarification(
+    MeetingNewPeopleSessionContext context,
+    bool simple,
+  ) {
+    final pending = context.pendingQuestion;
+    if (pending?.id == 'activity_frequency') {
+      return 'Do you go often?';
+    }
+    return simple
+        ? 'Could you tell me a little more about that?'
+        : 'Could you tell me a little more about that?';
   }
 
   String _question(

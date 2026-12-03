@@ -34,6 +34,7 @@ class EvaluationSpellingSupport {
     'with',
     'about',
     'from',
+    'at',
     'this',
     'that',
     'these',
@@ -107,6 +108,25 @@ class EvaluationSpellingSupport {
     'drink',
     'water',
     'chicken',
+    'beef',
+    'fish',
+    'lamb',
+    'pork',
+    'salmon',
+    'meat',
+    'fried',
+    'grilled',
+    'baked',
+    'roasted',
+    'steamed',
+    'prefer',
+    'preferred',
+    'suggest',
+    'suggested',
+    'something',
+    'else',
+    'dish',
+    'dishes',
     'vegetarian',
     'bill',
     'hotel',
@@ -159,6 +179,15 @@ class EvaluationSpellingSupport {
     'solving',
     'previous',
     'relevant',
+    'every',
+    'day',
+    'visit',
+    'nice',
+    'meet',
+    'herbs',
+    'lemon',
+    'prepared',
+    'preparation',
   };
 
   static Set<String> lexiconForScenario(String scenarioKey) {
@@ -196,6 +225,24 @@ class EvaluationSpellingSupport {
         'seafood',
         'pasta',
         'pizza',
+        'salad',
+        'soup',
+        'burger',
+        'steak',
+        'takeaway',
+        'delivery',
+        'fried',
+        'grilled',
+        'baked',
+        'roasted',
+        'steamed',
+        'beef',
+        'fish',
+        'lamb',
+        'salmon',
+        'chicken',
+        'vegetarian',
+        'vegan',
       });
     } else if (key.contains('travel')) {
       words.addAll(const {
@@ -248,6 +295,53 @@ class EvaluationSpellingSupport {
     return words;
   }
 
+  /// Exact learner typos that must be fixed even when shorter than 4 letters.
+  static const Map<String, String> knownTypos = {
+    'atin': 'at',
+    'tomoow': 'tomorrow',
+    'tommorow': 'tomorrow',
+    'tommorrow': 'tomorrow',
+    'softwre': 'software',
+    'deveper': 'developer',
+    'developper': 'developer',
+    'freind': 'friend',
+    'resturant': 'restaurant',
+    'restraunt': 'restaurant',
+    'becuse': 'because',
+    'becouse': 'because',
+    'recieve': 'receive',
+    'seperate': 'separate',
+    'definately': 'definitely',
+    'accomodation': 'accommodation',
+    'enviroment': 'environment',
+    'langauge': 'language',
+    'interveiw': 'interview',
+    'experiance': 'experience',
+  };
+
+  /// Words that must never be rewritten by fuzzy matching (valid English).
+  static const Set<String> protectedWords = {
+    'fried',
+    'grilled',
+    'baked',
+    'roasted',
+    'steamed',
+    'fish',
+    'beef',
+    'lamb',
+    'pork',
+    'salmon',
+    'meat',
+    'prefer',
+    'suggest',
+    'something',
+    'friend',
+    'friends',
+    'flutter',
+    'software',
+    'developer',
+  };
+
   /// Returns corrected full sentence + list of (wrong, right) pairs, or null.
   static SpellingFixResult? fixSentence(String original, String scenarioKey) {
     final lexicon = lexiconForScenario(scenarioKey);
@@ -274,13 +368,31 @@ class EvaluationSpellingSupport {
       }
 
       final lower = core.toLowerCase();
-      if (lexicon.contains(lower) || lower.length < 4) {
+      final known = knownTypos[lower];
+      if (known != null) {
+        final correctedCore = _matchCase(core, known);
+        replacements.add(MapEntry(core, correctedCore));
+        buffer
+          ..write(leading)
+          ..write(correctedCore)
+          ..write(trailing);
+        continue;
+      }
+
+      if (lexicon.contains(lower) ||
+          protectedWords.contains(lower) ||
+          lower.length < 4) {
         buffer.write(token);
         continue;
       }
 
       final suggestion = closestWord(lower, lexicon);
-      if (suggestion == null || suggestion == lower) {
+      // Skip null/same suggestions and never fuzzy-map into protected words
+      // from unprotected inputs (blocks fried → friend style false positives).
+      if (suggestion == null ||
+          suggestion == lower ||
+          (protectedWords.contains(suggestion) &&
+              !protectedWords.contains(lower))) {
         buffer.write(token);
         continue;
       }

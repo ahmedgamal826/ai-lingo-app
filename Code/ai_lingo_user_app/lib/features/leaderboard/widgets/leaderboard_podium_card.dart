@@ -17,14 +17,46 @@ class LeaderboardPodiumCard extends StatelessWidget {
 
   final String caption;
 
-  /// Expected order from state: [2nd, 1st, 3rd].
+  /// Expected order from state when 3 exist: [2nd, 1st, 3rd].
+  /// Fewer learners are supported without fake placeholders.
   final List<LeaderboardEntry> topLearners;
 
   @override
   Widget build(BuildContext context) {
-    final second = topLearners[0];
-    final first = topLearners[1];
-    final third = topLearners[2];
+    if (topLearners.isEmpty) {
+      return CustomCard(
+        elevation: AppDimensions.elevationNone,
+        backgroundColor: AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(AppDimensions.podiumRadius),
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          children: [
+            CustomText(
+              caption,
+              style: AppTextStyles.podiumCaption,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            CustomText(
+              'Complete a weekly quiz to appear here.',
+              style: AppTextStyles.meta,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+            ),
+          ],
+        ),
+      );
+    }
+
+    LeaderboardEntry? first;
+    LeaderboardEntry? second;
+    LeaderboardEntry? third;
+    for (final entry in topLearners) {
+      if (entry.rank == 1) first = entry;
+      if (entry.rank == 2) second = entry;
+      if (entry.rank == 3) third = entry;
+    }
+    first ??= topLearners.first;
 
     return CustomCard(
       elevation: AppDimensions.elevationNone,
@@ -37,17 +69,20 @@ class LeaderboardPodiumCard extends StatelessWidget {
             caption,
             style: AppTextStyles.podiumCaption,
             textAlign: TextAlign.center,
+            maxLines: 2,
           ),
           const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: _PodiumLearner(
-                  entry: second,
-                  medalAsset: AppAssets.silverMedal,
-                  topPadding: AppDimensions.spaceLg,
-                ),
+                child: second == null
+                    ? const SizedBox.shrink()
+                    : _PodiumLearner(
+                        entry: second,
+                        medalAsset: AppAssets.silverMedal,
+                        topPadding: AppDimensions.spaceLg,
+                      ),
               ),
               const SizedBox(width: AppDimensions.spaceSm),
               Expanded(
@@ -58,11 +93,13 @@ class LeaderboardPodiumCard extends StatelessWidget {
               ),
               const SizedBox(width: AppDimensions.spaceSm),
               Expanded(
-                child: _PodiumLearner(
-                  entry: third,
-                  medalAsset: AppAssets.bronzeMedal,
-                  topPadding: AppDimensions.spaceLg,
-                ),
+                child: third == null
+                    ? const SizedBox.shrink()
+                    : _PodiumLearner(
+                        entry: third,
+                        medalAsset: AppAssets.bronzeMedal,
+                        topPadding: AppDimensions.spaceLg,
+                      ),
               ),
             ],
           ),
