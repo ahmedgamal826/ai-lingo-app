@@ -149,14 +149,11 @@ class ConversationCubit extends Cubit<ConversationState> {
   /// Explicit launch mode for session creation / restoration.
   final PracticeLaunchMode launchMode;
 
-  /// Every practice scenario uses Gemini with its dedicated Smart Mock fallback
-  /// on quota / timeout / network failures (never the generic reply bank).
+  /// Temporary: Gemini disabled for quota. Every scenario uses its Smart Mock
+  /// demo partner only (restaurant, job interview, travel, shopping, etc.).
   @visibleForTesting
   static ConversationAiService defaultAiServiceFor(ScenarioItem scenario) {
-    return QuotaFallbackConversationAiService(
-      primary: GeminiConversationAiService(),
-      fallback: ScenarioSmartMockResolver.forScenario(scenario),
-    );
+    return ScenarioSmartMockResolver.forScenario(scenario);
   }
 
   @visibleForTesting

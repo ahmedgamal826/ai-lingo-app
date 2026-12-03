@@ -38,7 +38,9 @@ class EvaluationOverallScoreCard extends StatelessWidget {
           CustomText(
             evaluation.overallSummary,
             style: AppTextStyles.evaluationSummary,
-            maxLines: 6,
+            expandWidth: true,
+            overflow: TextOverflow.visible,
+            softWrap: true,
           ),
         ],
       ),

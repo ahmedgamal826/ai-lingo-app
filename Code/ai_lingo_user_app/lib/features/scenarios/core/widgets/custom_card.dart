@@ -31,10 +31,12 @@ class CustomCard extends StatelessWidget {
       color: backgroundColor,
       elevation: elevation ?? AppDimensions.elevationSm,
       borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         borderRadius: radius,
         child: Container(
+          width: double.infinity,
           padding: padding ?? const EdgeInsets.all(AppDimensions.paddingMd),
           decoration: BoxDecoration(borderRadius: radius, border: border),
           child: child,

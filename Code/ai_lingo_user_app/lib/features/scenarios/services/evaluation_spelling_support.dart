@@ -34,6 +34,7 @@ class EvaluationSpellingSupport {
     'with',
     'about',
     'from',
+    'at',
     'this',
     'that',
     'these',
@@ -248,6 +249,14 @@ class EvaluationSpellingSupport {
     return words;
   }
 
+  /// Exact learner typos that must be fixed even when shorter than 4 letters.
+  static const Map<String, String> knownTypos = {
+    'atin': 'at',
+    'tomoow': 'tomorrow',
+    'tommorow': 'tomorrow',
+    'tommorrow': 'tomorrow',
+  };
+
   /// Returns corrected full sentence + list of (wrong, right) pairs, or null.
   static SpellingFixResult? fixSentence(String original, String scenarioKey) {
     final lexicon = lexiconForScenario(scenarioKey);
@@ -274,6 +283,17 @@ class EvaluationSpellingSupport {
       }
 
       final lower = core.toLowerCase();
+      final known = knownTypos[lower];
+      if (known != null) {
+        final correctedCore = _matchCase(core, known);
+        replacements.add(MapEntry(core, correctedCore));
+        buffer
+          ..write(leading)
+          ..write(correctedCore)
+          ..write(trailing);
+        continue;
+      }
+
       if (lexicon.contains(lower) || lower.length < 4) {
         buffer.write(token);
         continue;

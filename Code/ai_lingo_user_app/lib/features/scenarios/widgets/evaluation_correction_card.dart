@@ -37,7 +37,9 @@ class EvaluationCorrectionCard extends StatelessWidget {
           CustomText(
             'You said: "${correction.originalText}"',
             style: AppTextStyles.evaluationSaid,
-            maxLines: 8,
+            expandWidth: true,
+            overflow: TextOverflow.visible,
+            softWrap: true,
           ),
           const SizedBox(height: AppDimensions.spaceSm),
           CustomText(
@@ -45,13 +47,17 @@ class EvaluationCorrectionCard extends StatelessWidget {
                 ? 'More natural: "${correction.correctedText}"'
                 : 'Better version: "${correction.correctedText}"',
             style: AppTextStyles.evaluationTry,
-            maxLines: 8,
+            expandWidth: true,
+            overflow: TextOverflow.visible,
+            softWrap: true,
           ),
           const SizedBox(height: AppDimensions.spaceSm),
           CustomText(
             correction.explanation,
             style: AppTextStyles.evaluationExplanation,
-            maxLines: 8,
+            expandWidth: true,
+            overflow: TextOverflow.visible,
+            softWrap: true,
           ),
         ],
       ),

@@ -104,6 +104,51 @@ void main() {
       );
     });
 
+    test('Restaurant was + base verb', () async {
+      final evaluation = await evaluate('At a restaurant', [
+        ai('What kind of dish do you want?'),
+        user('4 people', id: 'party'),
+        user('Could i seee the menu', id: 'menu'),
+        user('i was eat meat', id: 'order'),
+      ]);
+      expect(evaluation.corrections, isNotEmpty);
+      expect(
+        evaluation.corrections.any(
+          (c) =>
+              c.kind == EvaluationFindingKind.grammar &&
+              c.ruleId == 'grammar:was_were_ing' &&
+              c.correctedText.toLowerCase().contains('was eating'),
+        ),
+        isTrue,
+      );
+      expect(evaluation.strengthsSummary, isNull);
+    });
+
+    test('Restaurant atin before time gets grammar card', () async {
+      final evaluation = await evaluate('At a restaurant', [
+        ai('Which day and time should I note?'),
+        user('I want to book a table.', id: 'book'),
+        user('Tomoow atin 8 PM.', id: 'time'),
+      ]);
+      expect(
+        evaluation.corrections.any(
+          (c) =>
+              c.kind == EvaluationFindingKind.grammar &&
+              c.ruleId == 'grammar:at_before_time' &&
+              c.correctedText.toLowerCase().contains('at 8'),
+        ),
+        isTrue,
+      );
+      expect(
+        evaluation.corrections.any(
+          (c) =>
+              c.kind == EvaluationFindingKind.spelling &&
+              c.correctedText.toLowerCase().contains('tomorrow at 8'),
+        ),
+        isTrue,
+      );
+    });
+
     test('Travel missing to', () async {
       final evaluation = await evaluate('Travel', [
         user('I need book a hotel near the airport tomorrow morning.'),

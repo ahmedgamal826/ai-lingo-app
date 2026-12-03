@@ -90,6 +90,35 @@ void main() {
       expect(evaluation.suggestedPhrases, isNotEmpty);
     });
 
+    test('restaurant booking shorts still get scores', () async {
+      final restaurant = item('At a restaurant');
+      final evaluation = await service.evaluate(
+        scenario: restaurant,
+        profile: ScenarioConversationProfiles.forScenario(restaurant),
+        levelLabel: 'B1 Intermediate',
+        levelCode: 'B1',
+        messages: [
+          ai('How many guests?'),
+          user('4 people', id: 'party'),
+          ai('Which day and time?'),
+          user('Tomoow atin 8 PM.', id: 'time'),
+          ai('Noted.'),
+          user('I want to book a table.', id: 'book'),
+        ],
+      );
+      expect(evaluation.status, isNot(EvaluationStatus.insufficientData));
+      expect(evaluation.availableCategoryCount, greaterThanOrEqualTo(2));
+      expect(evaluation.overallScore, isNotNull);
+      expect(
+        evaluation.corrections.any(
+          (c) =>
+              c.ruleId == 'grammar:at_before_time' ||
+              c.kind == EvaluationFindingKind.spelling,
+        ),
+        isTrue,
+      );
+    });
+
     test('one meaningful career answer can score some categories', () async {
       final career = item('Job interview');
       final evaluation = await service.evaluate(

@@ -1,5 +1,6 @@
 import '../models/conversation_models.dart';
 import '../models/scenario_models.dart';
+import '../services/mock_conversation_evaluation_service.dart';
 
 class ConversationState {
   const ConversationState({
@@ -83,14 +84,26 @@ class ConversationState {
       evaluation == null &&
       messages.isNotEmpty;
 
-  bool get canEvaluate =>
-      !isRestoring &&
-      userMessageCount > 0 &&
-      !isSending &&
-      !isAiTyping &&
-      status != ConversationStatus.evaluating &&
-      status != ConversationStatus.restoring &&
-      evaluation == null;
+  bool get canEvaluate {
+    if (isRestoring ||
+        userMessageCount <= 0 ||
+        isSending ||
+        isAiTyping ||
+        status == ConversationStatus.evaluating ||
+        status == ConversationStatus.restoring ||
+        evaluation != null) {
+      return false;
+    }
+    // Need at least one real practice turn (not only hi/ok/thanks).
+    final scenarioKey = profile.scenarioKey.trim().isNotEmpty
+        ? profile.scenarioKey
+        : scenario.title;
+    final practice = MockConversationEvaluationService.practiceUserMessages(
+      MockConversationEvaluationService.meaningfulUserMessages(messages),
+      scenarioKey: scenarioKey,
+    );
+    return practice.isNotEmpty;
+  }
 
   bool get canRetryOpening =>
       status == ConversationStatus.error &&

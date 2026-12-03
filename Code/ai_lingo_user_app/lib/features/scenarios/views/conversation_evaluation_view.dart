@@ -215,7 +215,9 @@ class _ConversationEvaluationBody extends StatelessWidget {
                               style: AppTextStyles.evaluationCoachBody.copyWith(
                                 color: AppColors.textSecondary,
                               ),
-                              maxLines: 6,
+                              expandWidth: true,
+                              overflow: TextOverflow.visible,
+                              softWrap: true,
                             ),
                           )
                         else
@@ -243,7 +245,9 @@ class _ConversationEvaluationBody extends StatelessWidget {
                             style: AppTextStyles.evaluationCoachBody.copyWith(
                               color: AppColors.textSecondary,
                             ),
-                            maxLines: 12,
+                            expandWidth: true,
+                            overflow: TextOverflow.visible,
+                            softWrap: true,
                           ),
                         ),
                         const SizedBox(height: AppDimensions.spaceXl),
@@ -256,14 +260,18 @@ class _ConversationEvaluationBody extends StatelessWidget {
                           CustomText(
                             'Practice one more scenario-specific reply, then evaluate again.',
                             style: AppTextStyles.bodySecondary,
-                            maxLines: 3,
+                            expandWidth: true,
+                            overflow: TextOverflow.visible,
+                            softWrap: true,
                           )
                         else
                           for (final phrase in evaluation.suggestedPhrases) ...[
                             CustomText(
                               '"$phrase"',
                               style: AppTextStyles.evaluationSuggestion,
-                              maxLines: 3,
+                              expandWidth: true,
+                              overflow: TextOverflow.visible,
+                              softWrap: true,
                             ),
                             const SizedBox(height: AppDimensions.spaceMd),
                           ],

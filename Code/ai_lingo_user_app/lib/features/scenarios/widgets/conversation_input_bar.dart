@@ -47,45 +47,27 @@ class ConversationInputBar extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
               border: Border.all(color: AppColors.indicatorInactive, width: 1),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: CustomTextField(
-                    controller: controller,
-                    enabled: canSend,
-                    hintText: AppStrings.conversationInputHint,
-                    textInputAction: TextInputAction.send,
-                    onFieldSubmitted: (_) => _submit(),
-                    isDense: true,
-                    filled: true,
-                    fillColor: Colors.transparent,
-                    style: AppTextStyles.conversationAiBody,
-                    hintStyle: AppTextStyles.conversationAiBody.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: AppDimensions.paddingMd,
-                      vertical: 12,
-                    ),
-                    border: _noBorder,
-                    enabledBorder: _noBorder,
-                    focusedBorder: _noBorder,
-                    disabledBorder: _noBorder,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(right: 14),
-                  child: SvgPicture.asset(
-                    AppAssets.mic,
-                    width: 20,
-                    height: 20,
-                    colorFilter: const ColorFilter.mode(
-                      AppColors.textSecondary,
-                      BlendMode.srcIn,
-                    ),
-                  ),
-                ),
-              ],
+            child: CustomTextField(
+              controller: controller,
+              enabled: canSend,
+              hintText: AppStrings.conversationInputHint,
+              textInputAction: TextInputAction.send,
+              onFieldSubmitted: (_) => _submit(),
+              isDense: true,
+              filled: true,
+              fillColor: Colors.transparent,
+              style: AppTextStyles.conversationAiBody,
+              hintStyle: AppTextStyles.conversationAiBody.copyWith(
+                color: AppColors.textSecondary,
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.paddingMd,
+                vertical: 12,
+              ),
+              border: _noBorder,
+              enabledBorder: _noBorder,
+              focusedBorder: _noBorder,
+              disabledBorder: _noBorder,
             ),
           ),
         ),
