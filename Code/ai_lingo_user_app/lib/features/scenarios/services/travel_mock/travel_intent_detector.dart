@@ -1,3 +1,4 @@
+import '../smart_mock_shared/smart_mock_dialogue.dart';
 import '../smart_mock_shared/smart_mock_text_normalizer.dart';
 import 'travel_entities.dart';
 import 'travel_intents.dart';
@@ -13,8 +14,59 @@ class TravelIntentDetector {
     required TravelSessionContext context,
   }) {
     final text = SmartMockTextNormalizer.normalize(rawMessage);
-    if (SmartMockTextNormalizer.isLowSignal(rawMessage) ||
-        isGibberish(text, entities)) {
+    if (SmartMockTextNormalizer.isLowSignal(rawMessage)) {
+      return TravelIntent.unknown;
+    }
+
+    // Resolve pending AI questions before isolated keyword matching.
+    final pending = context.pendingQuestion;
+    if (pending != null) {
+      if (pending.expected == SmartMockExpectedAnswer.choice) {
+        final choice = SmartMockDialogue.matchChoice(
+          rawMessage,
+          pending.choices.isNotEmpty
+              ? pending.choices
+              : const ['flights', 'hotels', 'directions', 'flight', 'hotel'],
+        );
+        if (choice != null) {
+          if (choice.startsWith('flight')) return TravelIntent.flight;
+          if (choice.startsWith('hotel')) return TravelIntent.hotel;
+          if (choice == 'directions') return TravelIntent.directions;
+        }
+      }
+      if (pending.expected == SmartMockExpectedAnswer.yesNo ||
+          pending.expected == SmartMockExpectedAnswer.choice) {
+        final polarity = SmartMockDialogue.polarityOf(rawMessage);
+        // hotel_need yes → hotel path with hotelNeed=true in applyTurn.
+        if (pending.id == 'hotel_need' &&
+            polarity == SmartMockPolarity.affirmative &&
+            SmartMockDialogue.isMostlyPolar(rawMessage)) {
+          return TravelIntent.hotel;
+        }
+        if (polarity == SmartMockPolarity.affirmative &&
+            SmartMockDialogue.isMostlyPolar(rawMessage)) {
+          return TravelIntent.affirmation;
+        }
+        if (polarity == SmartMockPolarity.negative &&
+            SmartMockDialogue.isMostlyPolar(rawMessage)) {
+          return TravelIntent.rejection;
+        }
+      }
+    }
+
+    // Awaiting hotel preference + short yes → hotel.
+    if (context.awaiting == TravelAwaiting.hotelPreference &&
+        SmartMockDialogue.isAffirmative(rawMessage) &&
+        SmartMockDialogue.isMostlyPolar(rawMessage)) {
+      return TravelIntent.hotel;
+    }
+    if (context.awaiting == TravelAwaiting.hotelPreference &&
+        SmartMockDialogue.isNegative(rawMessage) &&
+        SmartMockDialogue.isMostlyPolar(rawMessage)) {
+      return TravelIntent.rejection;
+    }
+
+    if (isGibberish(text, entities)) {
       return TravelIntent.unknown;
     }
     if (_has(text, TravelKnowledge.gratitude)) return TravelIntent.gratitude;

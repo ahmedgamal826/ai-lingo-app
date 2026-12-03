@@ -59,6 +59,7 @@ class MockConversationEvaluationService
         reason:
             'Your replies did not contain enough clear English to score yet. '
             'Try a full sentence related to the scenario.',
+        analyzedMessageIds: messages.map((m) => m.id).toList(),
       );
     }
 
@@ -212,6 +213,7 @@ class MockConversationEvaluationService
       hasSufficientEvidence: status != EvaluationStatus.insufficientData,
       status: status,
       strengthsSummary: displayFindings.isEmpty ? strengths : null,
+      analyzedMessageIds: messages.map((m) => m.id).toList(),
     );
   }
 
@@ -450,6 +452,7 @@ class MockConversationEvaluationService
     required String levelLabel,
     required String levelCode,
     required String reason,
+    List<String> analyzedMessageIds = const [],
   }) {
     return ConversationEvaluation(
       overallScore: null,
@@ -475,6 +478,7 @@ class MockConversationEvaluationService
       levelCode: levelCode,
       hasSufficientEvidence: false,
       status: EvaluationStatus.insufficientData,
+      analyzedMessageIds: analyzedMessageIds,
     );
   }
 
@@ -707,8 +711,15 @@ class MockConversationEvaluationService
     final seenRuleIds = <String>{};
 
     void addFinding(GrammarCorrection finding) {
-      final key = finding.ruleId ??
-          '${finding.kind.name}:${finding.badgeLabel}:${finding.originalText}';
+      // Style tips: one card per rule (avoid repeating politeness tips).
+      // Grammar/spelling/vocab: one card per message + rule so each sentence
+      // with the same error type still appears.
+      final key = finding.kind == EvaluationFindingKind.style
+          ? (finding.ruleId ??
+              '${finding.kind.name}:${finding.badgeLabel}:${finding.originalText}')
+          : '${finding.ruleId ?? finding.kind.name}:'
+              '${finding.sourceMessageId ?? ''}:'
+              '${finding.originalText.toLowerCase()}';
       if (!seenRuleIds.add(key)) return;
       findings.add(finding);
     }
@@ -844,9 +855,81 @@ class MockConversationEvaluationService
                   'I have',
                 )
                 .replaceAll(RegExp(r'\bi are\b', caseSensitive: false), 'I am'),
-            explanation: 'Match the verb form to the subject "I".',
+            explanation:
+                'The subject "I" takes the base form "go", not "goes".',
             kind: EvaluationFindingKind.grammar,
             ruleId: 'grammar:subject_verb_agreement_i',
+            sourceMessageId: id,
+          ),
+        );
+      }
+
+      // "She don't like coffee" → "She doesn't like coffee"
+      final thirdPersonDont = RegExp(
+        r"\b(he|she|it)\s+don'?t\b",
+        caseSensitive: false,
+      );
+      if (thirdPersonDont.hasMatch(text)) {
+        addFinding(
+          GrammarCorrection(
+            badgeLabel: 'GRAMMAR · AGREEMENT',
+            originalText: text,
+            correctedText: text.replaceFirstMapped(
+              thirdPersonDont,
+              (m) {
+                final subject = m.group(1)!.toLowerCase();
+                final display = subject == 'he'
+                    ? 'He'
+                    : subject == 'she'
+                        ? 'She'
+                        : 'It';
+                // Preserve original casing of the first letter when possible.
+                final originalSubject = m.group(1)!;
+                final subjectOut = originalSubject[0] == originalSubject[0].toUpperCase()
+                    ? display
+                    : subject;
+                return "$subjectOut doesn't";
+              },
+            ),
+            explanation:
+                'Use "doesn\'t" with the third-person singular subjects '
+                '"he", "she", and "it".',
+            kind: EvaluationFindingKind.grammar,
+            ruleId: 'grammar:third_person_doesnt',
+            sourceMessageId: id,
+          ),
+        );
+      }
+
+      // "I am work in a company" → "I work in a company"
+      final amBareVerb = RegExp(
+        r"\b(i\s+am|i'm)\s+"
+        r'(work|go|live|study|eat|need|want|like|speak|come|leave)\b'
+        r'(?!\s+\w+ing\b)',
+        caseSensitive: false,
+      );
+      if (amBareVerb.hasMatch(text) &&
+          !RegExp(
+            r"\b(i\s+am|i'm)\s+(a|an|the|from|at|in|on|to|very|really)\b",
+            caseSensitive: false,
+          ).hasMatch(text)) {
+        addFinding(
+          GrammarCorrection(
+            badgeLabel: 'GRAMMAR · VERB FORM',
+            originalText: text,
+            correctedText: text.replaceFirstMapped(
+              amBareVerb,
+              (m) {
+                final verb = m.group(2)!;
+                return 'I $verb';
+              },
+            ),
+            explanation:
+                'Use the present simple here instead of "am" followed '
+                'directly by the base verb '
+                '(for example, "I work in a company").',
+            kind: EvaluationFindingKind.grammar,
+            ruleId: 'grammar:am_bare_verb',
             sourceMessageId: id,
           ),
         );

@@ -335,7 +335,12 @@ class _VocabularyViewState extends State<VocabularyView> {
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: constraints.maxHeight),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 13, 14, 12),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppDimensions.screenPadding,
+                      AppDimensions.screenPadding,
+                      AppDimensions.screenPadding,
+                      AppDimensions.spaceMd,
+                    ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.start,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -347,7 +352,7 @@ class _VocabularyViewState extends State<VocabularyView> {
                               controller: _searchController,
                               onChanged: (_) => setState(() {}),
                             ),
-                            const SizedBox(height: 11),
+                            const SizedBox(height: AppDimensions.spaceMd),
                             VocabularyFilterTabs(
                               selectedFilter: _selectedFilter,
                               allWordsCount: _allWordsCount,
@@ -355,7 +360,7 @@ class _VocabularyViewState extends State<VocabularyView> {
                               onChanged: (index) =>
                                   setState(() => _selectedFilter = index),
                             ),
-                            const SizedBox(height: 11),
+                            const SizedBox(height: AppDimensions.spaceMd),
                             Row(
                               children: [
                                 const Expanded(

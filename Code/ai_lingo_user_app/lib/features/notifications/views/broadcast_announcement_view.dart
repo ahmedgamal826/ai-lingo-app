@@ -4,7 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_dimensions.dart';
+import '../../../core/widgets/app_back_button.dart';
 import '../widgets_core/custom_button.dart';
 import '../widgets_core/custom_card.dart';
 import '../widgets_core/custom_drop_down_menu.dart';
@@ -69,15 +69,8 @@ class _BroadcastAnnouncementViewState extends State<BroadcastAnnouncementView> {
               color: AppColors.white,
               child: Row(
                 children: [
-                  InkWell(
-                    onTap: () => Navigator.of(context).pop(),
-                    borderRadius: BorderRadius.circular(24.r),
-                    child: Padding(
-                      padding: EdgeInsets.all(6.w),
-                      child: Icon(Icons.arrow_back, size: 20.w, color: AppColors.textPrimary),
-                    ),
-                  ),
-                  SizedBox(width: 8.w),
+                  AppBackButton(onPressed: () => Navigator.of(context).pop()),
+                  SizedBox(width: 4.w),
                   CustomText(
                     text: 'Broadcast Announcement',
                     fontSize: 16.sp,

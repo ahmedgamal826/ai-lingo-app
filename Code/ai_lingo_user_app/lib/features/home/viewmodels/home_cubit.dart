@@ -32,17 +32,62 @@ class HomeCubit extends Cubit<HomeState> {
         _vocabularyLoader = vocabularyLoader,
         _pronunciation = pronunciationService,
         _profile = profile ?? const LearnerProfileModel(),
-        super(_initialState(profile ?? const LearnerProfileModel())) {
+        super(
+          _initialState(
+            profile ?? const LearnerProfileModel(),
+            progressService ?? LearnerProgressService.instance,
+          ),
+        ) {
     refreshHomeData();
     listenToUnreadNotifications();
   }
 
-  static HomeState _initialState(LearnerProfileModel profile) {
+  static HomeState _initialState(
+    LearnerProfileModel profile,
+    LearnerProgressService progress,
+  ) {
     final firstName = profile.fullName.trim().split(RegExp(r'\s+')).first;
-    return HomeState.initial().copyWith(
+    progress.applyDailyGoalLabel(profile.dailyGoal);
+    final base = HomeState.initial().copyWith(
       userInitials: profile.avatarInitials,
       userName: firstName.isEmpty ? HomeState.initial().userName : firstName,
       levelLabel: '${profile.level} · Keep it going!',
+      minutesGoal: progress.minutesGoal,
+    );
+
+    final snapshot = progress.lastSnapshot;
+    if (snapshot == null || !progress.hasPracticeCache) {
+      return base;
+    }
+
+    final minutesDone = snapshot.minutesToday;
+    final percent = PractiseActivityMetrics.progressPercent(
+      minutesDone: minutesDone,
+      minutesGoal: progress.minutesGoal,
+    );
+    final words = progress.hasWordsCache ? progress.wordsSaved : null;
+    return base.copyWith(
+      isLoadingStats: false,
+      hasLoadedStats: true,
+      minutesDone: minutesDone,
+      progressPercent: percent,
+      streakLabel: progress.streakLabel,
+      stats: [
+        LearningStat(
+          value: '${snapshot.completedSessions}',
+          label: AppStrings.conversationsLabel,
+        ),
+        LearningStat(
+          value: words != null ? '$words' : '--',
+          label: AppStrings.wordsSavedLabel,
+        ),
+        LearningStat(
+          value: snapshot.hasAverageScore
+              ? '${snapshot.averageScorePercent}%'
+              : '--',
+          label: AppStrings.avgScoreLabel,
+        ),
+      ],
     );
   }
 
@@ -65,6 +110,7 @@ class HomeCubit extends Cubit<HomeState> {
   StreamSubscription<int>? _unreadSubscription;
   bool _hasLoadedPracticeStats = false;
   bool _hasLoadedVocabulary = false;
+  int _refreshGeneration = 0;
 
   LearnerProfileModel get profile => _profile;
 
@@ -133,39 +179,77 @@ class HomeCubit extends Cubit<HomeState> {
 
   Future<void> _refreshPracticeStatsBody() async {
     if (isClosed) return;
-    emit(state.copyWith(isLoadingStats: true, clearStatsError: true));
-
+    final generation = ++_refreshGeneration;
     _progress.applyDailyGoalLabel(_profile.dailyGoal);
+
+    final hadCache = state.hasLoadedStats ||
+        _hasLoadedPracticeStats ||
+        _progress.hasPracticeCache;
+    if (hadCache) {
+      emit(
+        state.copyWith(
+          isRefreshingStats: true,
+          isLoadingStats: false,
+          clearStatsError: true,
+        ),
+      );
+    } else {
+      emit(
+        state.copyWith(
+          isLoadingStats: true,
+          isRefreshingStats: false,
+          clearStatsError: true,
+        ),
+      );
+    }
+
+    final practiseFuture = () async {
+      try {
+        return await _practiseSessionService.loadStats();
+      } catch (error) {
+        return error;
+      }
+    }();
+    final wordsFuture = () async {
+      try {
+        final loader = _vocabularyLoader;
+        return loader != null
+            ? await loader()
+            : await (_vocabularyService ?? VocabularyService.instance)
+                .getWords();
+      } catch (error) {
+        return error;
+      }
+    }();
+
+    final results = await Future.wait<Object?>([practiseFuture, wordsFuture]);
+    if (isClosed || generation != _refreshGeneration) return;
 
     PractiseStatsSnapshot? snapshot;
     Object? practiseError;
-    try {
-      snapshot = await _practiseSessionService.loadStats();
+    final practiseResult = results[0];
+    if (practiseResult is PractiseStatsSnapshot) {
+      snapshot = practiseResult;
       _hasLoadedPracticeStats = true;
-    } catch (error) {
-      practiseError = error;
+    } else if (practiseResult != null) {
+      practiseError = practiseResult;
     }
-
-    if (isClosed) return;
 
     SavedWordPreview preview = state.savedWord;
     int? wordsSaved;
-    try {
-      final loader = _vocabularyLoader;
-      final words = loader != null
-          ? await loader()
-          : await (_vocabularyService ?? VocabularyService.instance).getWords();
-      wordsSaved = words.length;
-      preview = _previewFromWords(words);
+    final wordsResult = results[1];
+    if (wordsResult is List<Map<String, dynamic>>) {
+      wordsSaved = wordsResult.length;
+      preview = _previewFromWords(wordsResult);
       _hasLoadedVocabulary = true;
-      _progress.wordsSaved = wordsSaved;
-    } catch (_) {
-      if (preview.isEmpty) {
-        preview = SavedWordPreview.empty();
-      }
+      _progress.applyWordsSaved(wordsSaved);
+    } else if (wordsResult is List) {
+      wordsSaved = wordsResult.length;
+      _hasLoadedVocabulary = true;
+      _progress.applyWordsSaved(wordsSaved);
+    } else if (preview.isEmpty) {
+      preview = SavedWordPreview.empty();
     }
-
-    if (isClosed) return;
 
     if (snapshot != null) {
       _applyLoadedData(
@@ -178,11 +262,12 @@ class HomeCubit extends Cubit<HomeState> {
       emit(
         state.copyWith(
           isLoadingStats: false,
+          isRefreshingStats: false,
           minutesGoal: _progress.minutesGoal,
           savedWord: preview,
           stats: [
             LearningStat(
-              value: _hasLoadedPracticeStats
+              value: (_hasLoadedPracticeStats || state.hasLoadedStats)
                   ? '${_progress.conversationsCompleted}'
                   : '--',
               label: AppStrings.conversationsLabel,
@@ -190,11 +275,13 @@ class HomeCubit extends Cubit<HomeState> {
             LearningStat(
               value: wordsSaved != null
                   ? '$wordsSaved'
-                  : (_hasLoadedVocabulary ? '${_progress.wordsSaved}' : '--'),
+                  : (_hasLoadedVocabulary || _progress.hasWordsCache
+                      ? '${_progress.wordsSaved}'
+                      : '--'),
               label: AppStrings.wordsSavedLabel,
             ),
             LearningStat(
-              value: _hasLoadedPracticeStats &&
+              value: (_hasLoadedPracticeStats || state.hasLoadedStats) &&
                       _progress.averageScorePercent > 0
                   ? '${_progress.averageScorePercent}%'
                   : '--',
@@ -223,18 +310,16 @@ class HomeCubit extends Cubit<HomeState> {
     final resolvedWords = wordsSaved ??
         (_hasLoadedVocabulary ? _progress.wordsSaved : null);
 
-    _progress.conversationsCompleted = snapshot.completedSessions;
-    if (resolvedWords != null) {
-      _progress.wordsSaved = resolvedWords;
-    }
-    _progress.minutesDone = minutesDone;
-    _progress.streakDays = snapshot.streakDays;
-    _progress.averageScorePercent =
-        snapshot.hasAverageScore ? snapshot.averageScorePercent : 0;
+    _progress.applyPracticeSnapshot(
+      snapshot: snapshot,
+      wordsSaved: resolvedWords,
+    );
 
     emit(
       state.copyWith(
         isLoadingStats: false,
+        isRefreshingStats: false,
+        hasLoadedStats: true,
         clearStatsError: true,
         minutesDone: minutesDone,
         minutesGoal: minutesGoal,

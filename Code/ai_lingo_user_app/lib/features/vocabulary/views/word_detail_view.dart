@@ -13,6 +13,7 @@ import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_font_sizes.dart';
+import '../../../core/widgets/app_back_button.dart';
 
 class WordDetailView extends StatefulWidget {
   const WordDetailView({
@@ -144,25 +145,16 @@ class _WordDetailViewState extends State<WordDetailView> {
         elevation: 0,
         toolbarHeight: 64,
         automaticallyImplyLeading: false,
-        titleSpacing: 16,
-        title: Row(
-          children: [
-            CustomIconButton(
-              icon: Icons.arrow_back,
-              color: AppColors.textPrimary,
-              size: 22,
-              onPressed: () => Navigator.pop(context),
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'Word detail',
-              style: TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: AppFontSizes.font16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
+        leadingWidth: 56,
+        titleSpacing: AppDimensions.spaceMd,
+        leading: AppBackButton(onPressed: () => Navigator.pop(context)),
+        title: const Text(
+          'Word detail',
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: AppFontSizes.font16,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         actions: [
           CustomIconButton(

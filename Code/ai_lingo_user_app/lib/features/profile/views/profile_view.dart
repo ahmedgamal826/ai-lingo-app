@@ -1,17 +1,17 @@
 import 'package:ai_lingo_user_app/core/theme/app_colors.dart';
+import 'package:ai_lingo_user_app/core/theme/app_dimensions.dart';
+import 'package:ai_lingo_user_app/core/theme/app_text_styles.dart';
 import 'package:ai_lingo_user_app/features/auth/models/app_user.dart';
 import 'package:ai_lingo_user_app/features/auth/services/auth_services.dart';
 import 'package:ai_lingo_user_app/features/auth/views/login_view.dart';
 import 'package:ai_lingo_user_app/features/auth/widgets/custom_button.dart';
-import 'package:ai_lingo_user_app/features/auth/widgets/custom_card.dart';
-import 'package:ai_lingo_user_app/features/auth/widgets/custom_text.dart';
 import 'package:ai_lingo_user_app/features/profile/services/profile_storge.dart';
 import 'package:ai_lingo_user_app/features/profile/views/edit_profile_view.dart';
 import 'package:ai_lingo_user_app/features/profile/views/learning_preferences_view.dart';
 import 'package:ai_lingo_user_app/features/profile/views/settings_view.dart';
 import 'package:ai_lingo_user_app/features/profile/widgets/current_level_chip.dart';
+import 'package:ai_lingo_user_app/features/profile/widgets/profile_components.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 /// "Profile" tab of the main shell (the bottom navigation belongs to the shell).
 class ProfileView extends StatefulWidget {
@@ -62,115 +62,117 @@ class _ProfileViewState extends State<ProfileView> {
   Widget build(BuildContext context) {
     final user = _user;
     final name = (user?.name.isNotEmpty ?? false) ? user!.name : 'Learner';
+    final email = user?.email ?? '';
 
     return Scaffold(
-      backgroundColor: AppColors.primaryLight,
+      backgroundColor: kProfilePageBackground,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const CustomText(
-                text: 'Profile',
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                maxLines: 1,
-              ),
-              const SizedBox(height: 24),
-
-              // ---------------- Profile identity ----------------
-              SizedBox(
-                width: double.infinity,
-                child: Column(
-                  children: [
-                    ProfileAvatar(initials: profileInitials(name), size: 56),
-                    const SizedBox(height: 9),
-                    CustomText(
-                      text: name,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      maxLines: 1,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 9),
-                    CustomText(
-                      text: user?.email ?? '',
-                      fontSize: 11,
-                      color: AppColors.textSecondary,
-                      maxLines: 1,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 9),
-                    const CurrentLevelChip(),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // ---------------- Menu card ----------------
-              Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.indicatorInactive),
-                ),
-                child: CustomCard(
-                  backgroundColor: AppColors.white,
-                  elevation: 0,
-                  borderRadius: BorderRadius.circular(18),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 4,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Profile', style: AppTextStyles.appBarTitle),
                   ),
+                  IconButton(
+                    tooltip: 'Notifications',
+                    onPressed: () =>
+                        Navigator.pushNamed(context, '/profile/notifications'),
+                    icon: const SvgAssetIcon(
+                      'bell',
+                      size: AppDimensions.iconMd,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+
+              // Identity card
+              ProfileCard(
+                padding: const EdgeInsets.fromLTRB(16, 22, 16, 20),
+                child: SizedBox(
+                  width: double.infinity,
                   child: Column(
                     children: [
-                      _MenuRow(
-                        icon: 'assets/icons/Edit.svg',
-                        title: 'Edit Profile',
-                        subtitle: 'Your name, avatar and details',
-                        onTap: () => _open(const EditProfileView()),
+                      ProfileAvatar(initials: profileInitials(name), size: 72),
+                      const SizedBox(height: 14),
+                      Text(
+                        name,
+                        style: AppTextStyles.greeting.copyWith(fontSize: 20),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      const _Divider(),
-                      _MenuRow(
-                        icon: 'assets/icons/sliders-horizontal.svg',
-                        title: 'Learning Preferences',
-                        subtitle: 'Your level, goals and reminders',
-                        onTap: () => _open(const LearningPreferencesView()),
-                      ),
-                      const _Divider(),
-                      _MenuRow(
-                        icon: 'assets/icons/settings-2.svg',
-                        title: 'Settings',
-                        subtitle: 'Notifications and privacy',
-                        onTap: () => _open(const SettingsView()),
-                      ),
-                      const _Divider(),
-                      _MenuRow(
-                        icon: 'assets/icons/life-buoy.svg',
-                        title: 'Complaints & Support',
-                        subtitle: 'We’re here to help you learn',
-                        onTap: () =>
-                            Navigator.pushNamed(context, '/profile/complaints'),
-                      ),
+                      if (email.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          email,
+                          style: AppTextStyles.bodySecondary,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      const CurrentLevelChip(),
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 16),
 
-              // ---------------- Logout ----------------
+              // Menu card
+              ProfileCard(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                child: Column(
+                  children: [
+                    MenuTile(
+                      assetPath: 'assets/icons/Edit.svg',
+                      title: 'Edit Profile',
+                      subtitle: 'Your name, avatar and details',
+                      onTap: () => _open(const EditProfileView()),
+                    ),
+                    const _MenuDivider(),
+                    MenuTile(
+                      assetPath: 'assets/icons/sliders-horizontal.svg',
+                      title: 'Learning Preferences',
+                      subtitle: 'Your level, goals and reminders',
+                      onTap: () => _open(const LearningPreferencesView()),
+                    ),
+                    const _MenuDivider(),
+                    MenuTile(
+                      assetPath: 'assets/icons/settings-2.svg',
+                      title: 'Settings',
+                      subtitle: 'Notifications and privacy',
+                      onTap: () => _open(const SettingsView()),
+                    ),
+                    const _MenuDivider(),
+                    MenuTile(
+                      assetPath: 'assets/icons/life-buoy.svg',
+                      title: 'Complaints & Support',
+                      subtitle: 'We’re here to help you learn',
+                      onTap: () =>
+                          Navigator.pushNamed(context, '/profile/complaints'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 28),
+
               CustomRedButton(
                 text: 'Logout',
                 onTap: _logout,
                 isLoading: _loggingOut,
               ),
               const SizedBox(height: 16),
-              const Center(
-                child: CustomText(
-                  text: 'AI-Lingo · Version 1.0.0',
-                  fontSize: 10,
-                  color: AppColors.textSecondary,
-                  maxLines: 1,
+              Center(
+                child: Text(
+                  'AI-Lingo · Version 1.0.0',
+                  style: AppTextStyles.meta,
                 ),
               ),
             ],
@@ -201,101 +203,31 @@ class ProfileAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.primarySoft,
         shape: BoxShape.circle,
+        border: Border.all(color: AppColors.primaryLight, width: 3),
       ),
-      child: CustomText(
-        text: initials,
-        fontSize: size * 0.32,
-        fontWeight: FontWeight.w700,
-        color: AppColors.primary,
-        maxLines: 1,
-      ),
-    );
-  }
-}
-
-class _Divider extends StatelessWidget {
-  const _Divider();
-
-  @override
-  Widget build(BuildContext context) => const Divider(
-    height: 1,
-    thickness: 1,
-    color: AppColors.indicatorInactive,
-  );
-}
-
-class _MenuRow extends StatelessWidget {
-  const _MenuRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final String icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: SvgPicture.asset(
-                icon,
-                width: 20,
-                height: 20,
-                colorFilter: const ColorFilter.mode(
-                  AppColors.primary,
-                  BlendMode.srcIn,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CustomText(
-                    text: title,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    maxLines: 1,
-                  ),
-                  const SizedBox(height: 4),
-                  CustomText(
-                    text: subtitle,
-                    fontSize: 10,
-                    color: AppColors.textSecondary,
-                    maxLines: 1,
-                  ),
-                ],
-              ),
-            ),
-            const Icon(
-              Icons.chevron_right,
-              size: 20,
-              color: AppColors.textSecondary,
-            ),
-          ],
+      child: Text(
+        initials,
+        style: TextStyle(
+          fontSize: size * 0.30,
+          fontWeight: FontWeight.w700,
+          color: AppColors.primary,
+          fontFamily: AppTextStyles.fontFamily,
         ),
       ),
     );
   }
+}
+
+class _MenuDivider extends StatelessWidget {
+  const _MenuDivider();
+
+  @override
+  Widget build(BuildContext context) => const Divider(
+        height: 1,
+        thickness: 1,
+        color: AppColors.indicatorInactive,
+      );
 }

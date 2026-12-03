@@ -201,9 +201,19 @@ class PractiseStatsSnapshot {
     this.scoredEvaluations = 0,
     this.minutesToday = 0,
     this.streakDays = 0,
+    this.weekStart,
+    this.weeklyMinutesByDay = const [0, 0, 0, 0, 0, 0, 0],
+    this.previousWeekMinutes = 0,
+    this.previousWeekHadActivity = false,
+    this.averageGrammarScore,
+    this.averageVocabularyScore,
+    this.averageConversationScore,
+    this.grammarScoredEvaluations = 0,
+    this.vocabularyScoredEvaluations = 0,
+    this.conversationScoredEvaluations = 0,
   });
 
-  /// Meaningful completed conversations (`messageCount >= 2`).
+  /// Meaningful completed conversations (`messageCount >= 2` or evaluation).
   final int completedSessions;
 
   /// Rounded mean of valid overall scores only (0 when [scoredEvaluations] is 0).
@@ -220,5 +230,36 @@ class PractiseStatsSnapshot {
   /// Consecutive local practice days ending today or yesterday.
   final int streakDays;
 
+  /// Monday 00:00 local for the week used by [weeklyMinutesByDay].
+  final DateTime? weekStart;
+
+  /// Seven daily minute totals Mon→Sun for [weekStart]'s week.
+  final List<int> weeklyMinutesByDay;
+
+  /// Total estimated minutes for the previous local week.
+  final int previousWeekMinutes;
+
+  /// True when at least one qualifying session fell in the previous week.
+  final bool previousWeekHadActivity;
+
+  /// Category averages from valid evaluations only (null when no evidence).
+  final int? averageGrammarScore;
+  final int? averageVocabularyScore;
+  final int? averageConversationScore;
+
+  final int grammarScoredEvaluations;
+  final int vocabularyScoredEvaluations;
+  final int conversationScoredEvaluations;
+
   bool get hasAverageScore => scoredEvaluations > 0;
+
+  int get weeklyMinutesTotal =>
+      weeklyMinutesByDay.fold(0, (total, value) => total + value);
+
+  /// Percent change vs previous week; null when previous week had no activity.
+  int? get weeklyPercentChange {
+    if (!previousWeekHadActivity || previousWeekMinutes <= 0) return null;
+    final delta = weeklyMinutesTotal - previousWeekMinutes;
+    return ((delta * 100) / previousWeekMinutes).round();
+  }
 }

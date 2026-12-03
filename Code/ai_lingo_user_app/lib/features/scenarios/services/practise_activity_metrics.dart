@@ -26,15 +26,32 @@ class PractiseActivityMetrics {
   /// Valid overall scores only — never treat missing/`--` as zero.
   static int? validOverallScore(PractiseSessionRecord session) {
     final evaluation = session.evaluation;
-    if (evaluation == null) return null;
-    final status = (evaluation['evaluationStatus'] as String?)?.toLowerCase();
-    if (status == 'insufficientdata' || status == 'insufficient_data') {
-      return null;
-    }
-    if (evaluation['hasSufficientEvidence'] == false) return null;
-    final overall = evaluation['overallScore'];
+    if (!_isValidEvaluation(evaluation)) return null;
+    final overall = evaluation!['overallScore'];
     if (overall is! num) return null;
     return overall.round().clamp(0, 100);
+  }
+
+  /// Valid category score from a persisted evaluation map.
+  static int? validCategoryScore(
+    PractiseSessionRecord session,
+    String fieldName,
+  ) {
+    final evaluation = session.evaluation;
+    if (!_isValidEvaluation(evaluation)) return null;
+    final raw = evaluation![fieldName];
+    if (raw is! num) return null;
+    return raw.round().clamp(0, 100);
+  }
+
+  static bool _isValidEvaluation(Map<String, dynamic>? evaluation) {
+    if (evaluation == null || evaluation.isEmpty) return false;
+    final status = (evaluation['evaluationStatus'] as String?)?.toLowerCase();
+    if (status == 'insufficientdata' || status == 'insufficient_data') {
+      return false;
+    }
+    if (evaluation['hasSufficientEvidence'] == false) return false;
+    return true;
   }
 
   static DateTime activityDay(PractiseSessionRecord session) {
@@ -51,7 +68,16 @@ class PractiseActivityMetrics {
     return !at.isBefore(start) && at.isBefore(end);
   }
 
+  /// Monday 00:00 local → next Monday 00:00 (same convention as Leaderboard).
+  static DateTime startOfWeek(DateTime date) {
+    final day = DateTime(date.year, date.month, date.day);
+    return day.subtract(Duration(days: day.weekday - DateTime.monday));
+  }
+
   /// Estimated practice minutes for a session from timestamps.
+  ///
+  /// No persisted `durationSeconds` field exists today; this is the shared
+  /// Home/Progress estimate (clamped 1–60) from start → end timestamps.
   static int estimatedMinutes(PractiseSessionRecord session) {
     if (!isMeaningfulSession(session)) return 0;
     final end =
@@ -76,6 +102,56 @@ class PractiseActivityMetrics {
       total += estimatedMinutes(session);
     }
     return total;
+  }
+
+  /// Seven Mon–Sun minute totals for the week that contains [now].
+  static List<int> weeklyMinutesByDay(
+    Iterable<PractiseSessionRecord> sessions, {
+    DateTime? now,
+  }) {
+    final clock = now ?? DateTime.now();
+    final weekStart = startOfWeek(clock);
+    final totals = List<int>.filled(7, 0);
+    for (final session in sessions) {
+      if (!isMeaningfulSession(session)) continue;
+      final day = activityDay(session);
+      final offset = day.difference(weekStart).inDays;
+      if (offset < 0 || offset > 6) continue;
+      totals[offset] += estimatedMinutes(session);
+    }
+    return totals;
+  }
+
+  static int minutesInWeekRange(
+    Iterable<PractiseSessionRecord> sessions, {
+    required DateTime weekStart,
+  }) {
+    final weekEnd = weekStart.add(const Duration(days: 7));
+    var total = 0;
+    var hadActivity = false;
+    for (final session in sessions) {
+      if (!isMeaningfulSession(session)) continue;
+      final at =
+          session.completedAt ?? session.lastMessageAt ?? session.updatedAt;
+      if (at.isBefore(weekStart) || !at.isBefore(weekEnd)) continue;
+      hadActivity = true;
+      total += estimatedMinutes(session);
+    }
+    return hadActivity ? total : 0;
+  }
+
+  static bool weekHasActivity(
+    Iterable<PractiseSessionRecord> sessions, {
+    required DateTime weekStart,
+  }) {
+    final weekEnd = weekStart.add(const Duration(days: 7));
+    for (final session in sessions) {
+      if (!isMeaningfulSession(session)) continue;
+      final at =
+          session.completedAt ?? session.lastMessageAt ?? session.updatedAt;
+      if (!at.isBefore(weekStart) && at.isBefore(weekEnd)) return true;
+    }
+    return false;
   }
 
   /// Consecutive local days with meaningful practice ending today or yesterday.
@@ -128,10 +204,25 @@ class PractiseActivityMetrics {
     DateTime? now,
   }) {
     final clock = now ?? DateTime.now();
+    final weekStart = startOfWeek(clock);
+    final previousWeekStart = weekStart.subtract(const Duration(days: 7));
+    final daily = weeklyMinutesByDay(sessions, now: clock);
+    final previousHad =
+        weekHasActivity(sessions, weekStart: previousWeekStart);
+    final previousTotal = previousHad
+        ? minutesInWeekRange(sessions, weekStart: previousWeekStart)
+        : 0;
+
     var completed = 0;
     var inProgress = 0;
     var scoreSum = 0;
     var scored = 0;
+    var grammarSum = 0;
+    var grammarCount = 0;
+    var vocabularySum = 0;
+    var vocabularyCount = 0;
+    var conversationSum = 0;
+    var conversationCount = 0;
 
     for (final session in sessions) {
       if (session.isCompleted) {
@@ -143,6 +234,21 @@ class PractiseActivityMetrics {
         if (overall != null) {
           scoreSum += overall;
           scored += 1;
+        }
+        final grammar = validCategoryScore(session, 'grammarScore');
+        if (grammar != null) {
+          grammarSum += grammar;
+          grammarCount += 1;
+        }
+        final vocabulary = validCategoryScore(session, 'vocabularyScore');
+        if (vocabulary != null) {
+          vocabularySum += vocabulary;
+          vocabularyCount += 1;
+        }
+        final conversation = validCategoryScore(session, 'conversationScore');
+        if (conversation != null) {
+          conversationSum += conversation;
+          conversationCount += 1;
         }
       } else if (session.isInProgress) {
         inProgress += 1;
@@ -156,6 +262,21 @@ class PractiseActivityMetrics {
       scoredEvaluations: scored,
       minutesToday: minutesOnLocalDay(sessions, clock),
       streakDays: streakDays(sessions, now: clock),
+      weekStart: weekStart,
+      weeklyMinutesByDay: daily,
+      previousWeekMinutes: previousTotal,
+      previousWeekHadActivity: previousHad,
+      averageGrammarScore:
+          grammarCount == 0 ? null : (grammarSum / grammarCount).round(),
+      averageVocabularyScore: vocabularyCount == 0
+          ? null
+          : (vocabularySum / vocabularyCount).round(),
+      averageConversationScore: conversationCount == 0
+          ? null
+          : (conversationSum / conversationCount).round(),
+      grammarScoredEvaluations: grammarCount,
+      vocabularyScoredEvaluations: vocabularyCount,
+      conversationScoredEvaluations: conversationCount,
     );
   }
 }

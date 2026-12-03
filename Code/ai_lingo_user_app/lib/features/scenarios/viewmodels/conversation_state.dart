@@ -90,8 +90,7 @@ class ConversationState {
         isSending ||
         isAiTyping ||
         status == ConversationStatus.evaluating ||
-        status == ConversationStatus.restoring ||
-        evaluation != null) {
+        status == ConversationStatus.restoring) {
       return false;
     }
     // Need at least one real practice turn (not only hi/ok/thanks).
@@ -102,7 +101,14 @@ class ConversationState {
       MockConversationEvaluationService.meaningfulUserMessages(messages),
       scenarioKey: scenarioKey,
     );
-    return practice.isNotEmpty;
+    if (practice.isEmpty) return false;
+
+    // Allow a fresh evaluation when new messages were added after the last one.
+    if (evaluation != null) {
+      final currentIds = messages.map((m) => m.id).toList();
+      return !evaluation!.coversExactMessageIds(currentIds);
+    }
+    return true;
   }
 
   bool get canRetryOpening =>

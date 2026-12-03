@@ -1,4 +1,5 @@
 import 'package:ai_lingo_user_app/features/auth/models/app_user.dart';
+import 'package:ai_lingo_user_app/features/progress/services/learner_progress_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -98,5 +99,7 @@ class ProfileStorage {
       await p.remove(key);
     }
     level.value = null;
+    // Drop in-memory Home/Progress stats so the next account never sees them.
+    LearnerProgressService.instance.clear();
   }
 }

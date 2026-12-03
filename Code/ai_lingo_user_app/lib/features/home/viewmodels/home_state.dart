@@ -20,6 +20,8 @@ class HomeState {
     required this.stats,
     this.selectedNavIndex = 0,
     this.isLoadingStats = false,
+    this.isRefreshingStats = false,
+    this.hasLoadedStats = false,
     this.isSpeakingWord = false,
     this.statsError,
   });
@@ -29,7 +31,7 @@ class HomeState {
       userInitials: 'AC',
       userName: 'Alex',
       levelLabel: 'B1 Intermediate · Keep it going!',
-      rank: 12,
+      rank: 0,
       unreadCount: 0,
       streakLabel: '🔥 0-day streak',
       minutesDone: 0,
@@ -72,6 +74,8 @@ class HomeState {
   final List<LearningStat> stats;
   final int selectedNavIndex;
   final bool isLoadingStats;
+  final bool isRefreshingStats;
+  final bool hasLoadedStats;
   final bool isSpeakingWord;
   final String? statsError;
 
@@ -102,6 +106,8 @@ class HomeState {
     List<LearningStat>? stats,
     int? selectedNavIndex,
     bool? isLoadingStats,
+    bool? isRefreshingStats,
+    bool? hasLoadedStats,
     bool? isSpeakingWord,
     String? statsError,
     bool clearStatsError = false,
@@ -121,6 +127,8 @@ class HomeState {
       stats: stats ?? this.stats,
       selectedNavIndex: selectedNavIndex ?? this.selectedNavIndex,
       isLoadingStats: isLoadingStats ?? this.isLoadingStats,
+      isRefreshingStats: isRefreshingStats ?? this.isRefreshingStats,
+      hasLoadedStats: hasLoadedStats ?? this.hasLoadedStats,
       isSpeakingWord: isSpeakingWord ?? this.isSpeakingWord,
       statsError: clearStatsError ? null : (statsError ?? this.statsError),
     );

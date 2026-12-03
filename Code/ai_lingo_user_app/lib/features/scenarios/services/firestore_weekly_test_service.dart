@@ -3,6 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_strings.dart';
+import '../../leaderboard/services/leaderboard_public_write.dart';
+import '../../leaderboard/services/leaderboard_service.dart';
 import '../models/quiz_models.dart';
 import '../models/quiz_result_models.dart';
 import '../models/weekly_test_models.dart';
@@ -170,27 +172,77 @@ class FirestoreWeeklyTestService {
 
   /// Saves the attempt. The rules only allow creating it once.
   /// Throws if Firestore rejects it, so the screen can tell the learner.
+  ///
+  /// Also updates lifetime aggregates on `users/{uid}` (`Points` / `Quiz`)
+  /// and the learner's public `leaderboard/{uid}` doc in the **same**
+  /// transaction (Spark-compatible; same client trust model as Points).
   Future<void> saveAttempt(QuizAttemptResult r) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || quizId == null) return;
 
-    await _db
+    final attemptRef = _db
         .collection('quizzes')
         .doc(quizId)
         .collection('attempts')
-        .doc(user.uid)
-        .set({
-      'userId': user.uid,
-      'name': learnerName,
-      'email': user.email ?? '',
-      'submitted': true,
-      'score': r.rawScore,
-      'maxScore': r.maxScore,
-      'correctAnswers': r.correctAnswers,
-      'answers': r.selectedAnswers,
-      'startedAt': Timestamp.fromDate(r.startedAt),
-      'submittedAt': Timestamp.fromDate(r.endedAt),
-      'timeTakenSeconds': r.timeTaken.inSeconds,
+        .doc(user.uid);
+    final userRef = _db.collection('users').doc(user.uid);
+    final leaderboardRef =
+        _db.collection(LeaderboardService.collectionPath).doc(user.uid);
+
+    await _db.runTransaction((tx) async {
+      final existing = await tx.get(attemptRef);
+      if (existing.exists) {
+        throw StateError('Attempt already submitted for this quiz.');
+      }
+
+      final userSnap = await tx.get(userRef);
+      final role =
+          (userSnap.data()?['role'] as String?)?.trim().toLowerCase();
+      final isAdmin = role == 'admin';
+
+      final lbSnap = await tx.get(leaderboardRef);
+      final sameWeek = LeaderboardPublicWrite.isSameLocalWeek(
+        LeaderboardPublicWrite.weekStartFromData(lbSnap.data()),
+        DateTime.now(),
+      );
+
+      tx.set(attemptRef, {
+        'userId': user.uid,
+        'name': learnerName,
+        'email': user.email ?? '',
+        'submitted': true,
+        'score': r.rawScore,
+        'maxScore': r.maxScore,
+        'correctAnswers': r.correctAnswers,
+        'answers': r.selectedAnswers,
+        'startedAt': Timestamp.fromDate(r.startedAt),
+        'submittedAt': Timestamp.fromDate(r.endedAt),
+        'timeTakenSeconds': r.timeTaken.inSeconds,
+      });
+
+      tx.set(
+        userRef,
+        {
+          'Points': FieldValue.increment(r.earnedPoints),
+          'Quiz': FieldValue.increment(1),
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+
+      // Public ranking fields only — never email/settings. Skip admins.
+      if (!isAdmin) {
+        tx.set(
+          leaderboardRef,
+          LeaderboardPublicWrite.quizSubmitPayload(
+            uid: user.uid,
+            displayName: learnerName,
+            earnedPoints: r.earnedPoints,
+            sameWeek: sameWeek,
+          ),
+          SetOptions(merge: true),
+        );
+      }
     });
     currentUserAttempt = r;
   }

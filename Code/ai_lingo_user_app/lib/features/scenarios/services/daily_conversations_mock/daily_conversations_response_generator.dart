@@ -1,4 +1,5 @@
 import '../../models/conversation_models.dart';
+import '../smart_mock_shared/smart_mock_dialogue.dart';
 import '../smart_mock_shared/smart_mock_level.dart';
 import 'daily_conversations_entities.dart';
 import 'daily_conversations_intents.dart';
@@ -56,14 +57,20 @@ class DailyConversationsResponseGenerator {
                 : 'Glad to hear it! What’s been going well?',
           );
         }
+        context.setPending(
+          const SmartMockPendingQuestion(
+            id: 'talk_about_feelings',
+            expected: SmartMockExpectedAnswer.yesNo,
+          ),
+        );
         return _question(
           context,
           'mood-detail',
           simple
               ? 'I’m sorry. Do you want to talk about it?'
               : nuanced
-              ? 'That sounds difficult. If you feel like sharing, what has been weighing on you?'
-              : 'I’m sorry to hear that. Want to tell me what happened?',
+              ? 'That sounds difficult. Do you want to talk about it, if you feel like sharing?'
+              : 'I’m sorry to hear that. Do you want to talk about it?',
         );
       case DailyConversationsIntent.dailyRoutine:
         return _question(
@@ -74,18 +81,32 @@ class DailyConversationsResponseGenerator {
               : 'That sounds like a steady routine. What part of your day do you enjoy most?',
         );
       case DailyConversationsIntent.workStudy:
+        context.setPending(
+          const SmartMockPendingQuestion(
+            id: 'like_work_study',
+            expected: SmartMockExpectedAnswer.yesNo,
+          ),
+        );
         return _question(
           context,
           'work-study-detail',
           simple
               ? 'Do you like your work or studies?'
-              : 'How are things going with work or your studies these days?',
+              : nuanced
+              ? 'Do you enjoy your work or studies these days?'
+              : 'Do you like your work or studies?',
         );
       case DailyConversationsIntent.weather:
         final weather = entities.weatherMention ?? 'weather';
+        context.setPending(
+          const SmartMockPendingQuestion(
+            id: 'like_weather',
+            expected: SmartMockExpectedAnswer.yesNo,
+          ),
+        );
         return simple
             ? 'Yes, it is $weather. Do you like it?'
-            : 'The $weather weather really changes the feel of the day. Do you enjoy it?';
+            : 'The $weather weather really changes the feel of the day. Do you like it?';
       case DailyConversationsIntent.hobbies:
         final hobby = entities.hobbies.isNotEmpty
             ? entities.hobbies.first
@@ -103,13 +124,26 @@ class DailyConversationsResponseGenerator {
         final food = entities.foodMentions.isNotEmpty
             ? entities.foodMentions.first
             : 'food';
+        context.setPending(
+          SmartMockPendingQuestion(
+            id: 'cook_at_home',
+            expected: SmartMockExpectedAnswer.yesNo,
+            entityHint: food,
+          ),
+        );
         return simple
             ? 'I like $food too. Do you make it at home?'
-            : '$food is always a good topic! Do you usually make it yourself or get it somewhere nearby?';
+            : '$food is always a good topic! Do you make it at home?';
       case DailyConversationsIntent.family:
+        context.setPending(
+          const SmartMockPendingQuestion(
+            id: 'see_family',
+            expected: SmartMockExpectedAnswer.yesNo,
+          ),
+        );
         return simple
             ? 'That’s nice. Do you see your family often?'
-            : 'It’s always nice to hear about family. Do you get to spend much time together?';
+            : 'It’s always nice to hear about family. Do you see your family often?';
       case DailyConversationsIntent.opinions:
         return simple
             ? 'That is interesting. Why do you think so?'
@@ -134,12 +168,112 @@ class DailyConversationsResponseGenerator {
         return simple
             ? 'You’re welcome!'
             : 'You’re very welcome. I’m glad we chatted!';
+      case DailyConversationsIntent.affirmation:
+        return _affirmationReply(context, simple, nuanced);
+      case DailyConversationsIntent.rejection:
+        return _rejectionReply(context, simple, nuanced);
       case DailyConversationsIntent.clarification:
         return simple
             ? 'Of course. I can say it another way.'
             : 'Of course—let me put that another way. Which part was unclear?';
       case DailyConversationsIntent.unknown:
-        return 'Sorry, could you say that again?';
+        return _contextualClarification(context, simple);
+    }
+  }
+
+  String _affirmationReply(
+    DailyConversationsSessionContext context,
+    bool simple,
+    bool nuanced,
+  ) {
+    final pending = context.lastResolvedPending;
+    switch (pending?.id) {
+      case 'talk_about_feelings':
+        return simple
+            ? 'I’m listening. What happened?'
+            : nuanced
+            ? 'Thank you for trusting me with that. What’s been weighing on you?'
+            : 'Of course. What happened?';
+      case 'like_work_study':
+        return simple
+            ? 'That’s great! What do you like most?'
+            : 'I’m glad to hear that. What do you enjoy most about it?';
+      case 'like_weather':
+        return simple
+            ? 'Me too! What’s your favorite kind of weather?'
+            : 'Nice! What kind of weather do you enjoy most?';
+      case 'cook_at_home':
+        final food = pending?.entityHint ?? 'it';
+        return simple
+            ? 'Nice! How do you usually make $food?'
+            : 'That sounds lovely. What’s your usual way of making $food?';
+      case 'see_family':
+        return simple
+            ? 'That’s nice. What do you like doing together?'
+            : 'That’s wonderful. What do you usually enjoy doing together?';
+      default:
+        return simple
+            ? 'That’s nice. Tell me more.'
+            : 'That’s great to hear. Tell me a bit more.';
+    }
+  }
+
+  String _rejectionReply(
+    DailyConversationsSessionContext context,
+    bool simple,
+    bool nuanced,
+  ) {
+    final pending = context.lastResolvedPending;
+    switch (pending?.id) {
+      case 'talk_about_feelings':
+        return simple
+            ? 'Okay. I’m here if you change your mind. How is your day otherwise?'
+            : nuanced
+            ? 'Of course — no pressure at all. We can talk about something lighter if you’d like.'
+            : 'No problem at all. Want to talk about something else?';
+      case 'like_work_study':
+        return simple
+            ? 'That’s okay. What would you rather do?'
+            : 'I understand. What kinds of things do you enjoy more instead?';
+      case 'like_weather':
+        return simple
+            ? 'That’s fair. What weather do you like better?'
+            : 'Fair enough. What kind of weather do you prefer?';
+      case 'cook_at_home':
+        return simple
+            ? 'Okay. Where do you usually get it?'
+            : 'No problem. Do you usually get it from a restaurant or somewhere nearby?';
+      case 'see_family':
+        return simple
+            ? 'That’s okay. Who are you close to?'
+            : 'I understand. Are there other people in your life you see often?';
+      default:
+        return simple
+            ? 'Okay. What would you like to talk about?'
+            : 'No problem. What else is on your mind?';
+    }
+  }
+
+  String _contextualClarification(
+    DailyConversationsSessionContext context,
+    bool simple,
+  ) {
+    final pending = context.pendingQuestion;
+    switch (pending?.id) {
+      case 'talk_about_feelings':
+        return 'Do you want to talk about it?';
+      case 'like_work_study':
+        return 'Do you like your work or studies?';
+      case 'like_weather':
+        return 'Do you like this weather?';
+      case 'cook_at_home':
+        return 'Do you make it at home?';
+      case 'see_family':
+        return 'Do you see your family often?';
+      default:
+        return simple
+            ? 'Sorry, could you say that again?'
+            : 'Sorry, could you say that again?';
     }
   }
 

@@ -1,3 +1,4 @@
+import '../smart_mock_shared/smart_mock_dialogue.dart';
 import '../smart_mock_shared/smart_mock_text_normalizer.dart';
 import 'daily_conversations_entities.dart';
 import 'daily_conversations_intents.dart';
@@ -13,7 +14,28 @@ class DailyConversationsIntentDetector {
     required DailyConversationsSessionContext context,
   }) {
     final text = SmartMockTextNormalizer.normalize(rawMessage);
-    if (SmartMockTextNormalizer.isLowSignal(rawMessage) || _isGibberish(text)) {
+    if (SmartMockTextNormalizer.isLowSignal(rawMessage)) {
+      return DailyConversationsIntent.unknown;
+    }
+
+    // Resolve pending AI questions before isolated keyword matching.
+    final pending = context.pendingQuestion;
+    if (pending != null) {
+      if (pending.expected == SmartMockExpectedAnswer.yesNo ||
+          pending.expected == SmartMockExpectedAnswer.choice) {
+        final polarity = SmartMockDialogue.polarityOf(rawMessage);
+        if (polarity == SmartMockPolarity.affirmative &&
+            SmartMockDialogue.isMostlyPolar(rawMessage)) {
+          return DailyConversationsIntent.affirmation;
+        }
+        if (polarity == SmartMockPolarity.negative &&
+            SmartMockDialogue.isMostlyPolar(rawMessage)) {
+          return DailyConversationsIntent.rejection;
+        }
+      }
+    }
+
+    if (_isGibberish(text)) {
       return DailyConversationsIntent.unknown;
     }
     if (_has(text, DailyConversationsKnowledge.gratitude)) {

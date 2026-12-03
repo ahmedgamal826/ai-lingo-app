@@ -1,3 +1,4 @@
+import '../smart_mock_shared/smart_mock_dialogue.dart';
 import '../smart_mock_shared/smart_mock_text_normalizer.dart';
 import 'job_interview_entities.dart';
 import 'job_interview_intents.dart';
@@ -13,8 +14,28 @@ class JobInterviewIntentDetector {
     required JobInterviewSessionContext context,
   }) {
     final text = SmartMockTextNormalizer.normalize(rawMessage);
-    if (SmartMockTextNormalizer.isLowSignal(rawMessage) ||
-        _isGibberish(text, entities)) {
+    if (SmartMockTextNormalizer.isLowSignal(rawMessage)) {
+      return JobInterviewIntent.unknown;
+    }
+
+    // Resolve pending AI questions before isolated keyword matching.
+    final pending = context.pendingQuestion;
+    if (pending != null) {
+      if (pending.expected == SmartMockExpectedAnswer.yesNo ||
+          pending.expected == SmartMockExpectedAnswer.choice) {
+        final polarity = SmartMockDialogue.polarityOf(rawMessage);
+        if (polarity == SmartMockPolarity.affirmative &&
+            SmartMockDialogue.isMostlyPolar(rawMessage)) {
+          return JobInterviewIntent.affirmation;
+        }
+        if (polarity == SmartMockPolarity.negative &&
+            SmartMockDialogue.isMostlyPolar(rawMessage)) {
+          return JobInterviewIntent.rejection;
+        }
+      }
+    }
+
+    if (_isGibberish(text, entities)) {
       return JobInterviewIntent.unknown;
     }
     if (_has(text, JobInterviewKnowledge.gratitude)) {
@@ -160,6 +181,14 @@ class JobInterviewIntentDetector {
       'or',
       'years',
       'year',
+      'yes',
+      'no',
+      'yeah',
+      'yep',
+      'nope',
+      'sure',
+      'ok',
+      'okay',
     };
     final hasLongVowelless = words.any(
       (word) => word.length >= 4 && !RegExp(r'[aeiouy]').hasMatch(word),

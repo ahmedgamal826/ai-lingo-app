@@ -7,6 +7,7 @@ import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/app_back_button.dart';
 import '../core/widgets/custom_app_bar.dart';
 import '../core/widgets/custom_button.dart';
 import '../core/widgets/custom_dialog.dart';
@@ -73,30 +74,7 @@ class _WeeklyQuizViewBody extends StatelessWidget {
             height: AppDimensions.appBarHeightLg,
             leadingWidth: 56,
             titleSpacing: AppDimensions.spaceMd,
-            leading: Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: Material(
-                color: Colors.transparent,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => _handleBack(context),
-                  splashColor: AppColors.primary.withValues(alpha: 0.16),
-                  highlightColor: AppColors.primaryLight.withValues(alpha: 0.7),
-                  child: SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Center(
-                      child: SvgPicture.asset(
-                        AppAssets.arrowLeft,
-                        width: AppDimensions.navIconSize,
-                        height: AppDimensions.navIconSize,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            leading: AppBackButton(onPressed: () => _handleBack(context)),
             actions: [
               Padding(
                 padding: const EdgeInsets.only(right: 8),

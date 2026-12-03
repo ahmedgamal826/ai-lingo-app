@@ -224,6 +224,32 @@ class RestaurantKnowledge {
     'beer',
   ];
 
+  static const List<String> cookingStyles = [
+    'grilled',
+    'fried',
+    'baked',
+    'roasted',
+    'steamed',
+  ];
+
+  /// Practice-only dish suggestion from a food preference (not a live menu).
+  static String suggestDish(String food) {
+    return switch (food.toLowerCase()) {
+      'fish' || 'seafood' || 'salmon' =>
+        'grilled salmon with lemon and herbs',
+      'chicken' => 'grilled chicken with vegetables',
+      'beef' || 'steak' || 'meat' => 'grilled steak with roasted potatoes',
+      'lamb' => 'lamb chops with herbs',
+      'pasta' => 'creamy mushroom pasta',
+      'pizza' => 'margherita pizza',
+      'salad' => 'mixed green salad with olive oil',
+      'soup' => 'tomato soup with bread',
+      'burger' => 'a classic beef burger with fries',
+      'dessert' || 'cake' => 'a slice of chocolate cake',
+      _ => 'a house-style dish with $food',
+    };
+  }
+
   static const List<String> topicCoverage = [
     'Reservations and table booking',
     'Number of guests',

@@ -1,0 +1,52 @@
+// EXAMPLE ONLY — do not assume this file is live in Firebase Console.
+// Merge these match blocks into your EXISTING Console rules.
+// Do NOT replace the whole ruleset with this file alone, or quizzes /
+// practise / vocabulary / notifications rules will break.
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Private learner profiles — owner only (do NOT open collection list reads).
+    match /users/{userId} {
+      allow read, update: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Public rankings. Full-document reads are OK only because these docs
+    // must never contain email / settings / password.
+    //
+    // Flutter writes (registration + quiz submit):
+    //   userId, displayName, role,
+    //   totalPoints, totalQuizCount, weeklyPoints, weeklyQuizCount,
+    //   weekStart, updatedAt, source
+    // Optional Admin SDK reconcile may also set: syncedAt
+    match /leaderboard/{userId} {
+      allow read: if request.auth != null;
+
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.userId == userId
+        && request.resource.data.role == 'user'
+        && request.resource.data.keys().hasOnly([
+          'userId',
+          'displayName',
+          'role',
+          'totalPoints',
+          'totalQuizCount',
+          'weeklyPoints',
+          'weeklyQuizCount',
+          'weekStart',
+          'updatedAt',
+          'syncedAt',
+          'source'
+        ])
+        && !request.resource.data.keys().hasAny(['email', 'settings', 'password']);
+
+      allow delete: if false;
+    }
+
+    // Keep ALL existing quiz / attempts / practise / vocabulary / notifications
+    // match blocks from the Console. This example does not replace them.
+  }
+}

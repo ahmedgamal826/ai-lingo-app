@@ -364,6 +364,8 @@ class FirestorePractiseSessionService implements PractiseSessionService {
       'isMockEvaluation': evaluation.isMockEvaluation,
       'levelLabel': evaluation.levelLabel,
       'categoryLabel': evaluation.categoryLabel,
+      if (evaluation.analyzedMessageIds.isNotEmpty)
+        'analyzedMessageIds': evaluation.analyzedMessageIds,
       'evaluatedAt': FieldValue.serverTimestamp(),
     };
   }
@@ -436,6 +438,11 @@ class FirestorePractiseSessionService implements PractiseSessionService {
           data['overallScore'] != null,
     );
 
+    final analyzedRaw = data['analyzedMessageIds'];
+    final analyzedMessageIds = analyzedRaw is List
+        ? analyzedRaw.map((e) => e.toString()).toList()
+        : const <String>[];
+
     return ConversationEvaluation(
       overallScore: (data['overallScore'] as num?)?.toInt(),
       overallSummary: (data['overallSummary'] as String?) ?? '',
@@ -451,6 +458,7 @@ class FirestorePractiseSessionService implements PractiseSessionService {
       hasSufficientEvidence: status != EvaluationStatus.insufficientData,
       status: status,
       strengthsSummary: data['strengthsSummary'] as String?,
+      analyzedMessageIds: analyzedMessageIds,
     );
   }
 

@@ -1,3 +1,4 @@
+import '../smart_mock_shared/smart_mock_dialogue.dart';
 import '../smart_mock_shared/smart_mock_text_normalizer.dart';
 import 'meeting_new_people_entities.dart';
 import 'meeting_new_people_intents.dart';
@@ -13,8 +14,28 @@ class MeetingNewPeopleIntentDetector {
     required MeetingNewPeopleSessionContext context,
   }) {
     final text = SmartMockTextNormalizer.normalize(rawMessage);
-    if (SmartMockTextNormalizer.isLowSignal(rawMessage) ||
-        _isGibberish(text, entities)) {
+    if (SmartMockTextNormalizer.isLowSignal(rawMessage)) {
+      return MeetingNewPeopleIntent.unknown;
+    }
+
+    // Resolve pending AI questions before isolated keyword matching.
+    final pending = context.pendingQuestion;
+    if (pending != null) {
+      if (pending.expected == SmartMockExpectedAnswer.yesNo ||
+          pending.expected == SmartMockExpectedAnswer.choice) {
+        final polarity = SmartMockDialogue.polarityOf(rawMessage);
+        if (polarity == SmartMockPolarity.affirmative &&
+            SmartMockDialogue.isMostlyPolar(rawMessage)) {
+          return MeetingNewPeopleIntent.affirmation;
+        }
+        if (polarity == SmartMockPolarity.negative &&
+            SmartMockDialogue.isMostlyPolar(rawMessage)) {
+          return MeetingNewPeopleIntent.rejection;
+        }
+      }
+    }
+
+    if (_isGibberish(text, entities)) {
       return MeetingNewPeopleIntent.unknown;
     }
     if (_has(text, MeetingNewPeopleKnowledge.gratitude)) {
@@ -101,6 +122,14 @@ class MeetingNewPeopleIntentDetector {
       'work',
       'study',
       'from',
+      'yes',
+      'no',
+      'yeah',
+      'yep',
+      'nope',
+      'sure',
+      'ok',
+      'okay',
     };
     if (words.any(
       (word) => word.length >= 4 && !RegExp(r'[aeiouy]').hasMatch(word),

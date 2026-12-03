@@ -1,4 +1,5 @@
 import '../../models/conversation_models.dart';
+import '../smart_mock_shared/smart_mock_dialogue.dart';
 import '../smart_mock_shared/smart_mock_level.dart';
 import 'shopping_entities.dart';
 import 'shopping_intents.dart';
@@ -25,7 +26,20 @@ class ShoppingResponseGenerator {
             ? 'Hello. What product are you looking for?'
             : 'Hello! What kind of product would you like to practise shopping for today?';
       case ShoppingIntent.productInquiry:
-        if (context.currentProduct == null) return _unknown(simple);
+        if (context.currentProduct == null) return _unknown(context, simple);
+        // Offer options before diving into size/color.
+        if (context.size == null && context.color == null) {
+          context.setPending(
+            SmartMockPendingQuestion(
+              id: 'product_options',
+              expected: SmartMockExpectedAnswer.yesNo,
+              entityHint: product,
+            ),
+          );
+          return simple
+              ? 'Would you like to see options for $product?'
+              : 'Would you like to see size and color options for the $product?';
+        }
         if (context.size == null) {
           return _question(
             context,
@@ -53,7 +67,7 @@ class ShoppingResponseGenerator {
         }
         return _colorQuestion(context, product, simple);
       case ShoppingIntent.colorRequest:
-        if (context.currentProduct == null) return _unknown(simple);
+        if (context.currentProduct == null) return _unknown(context, simple);
         if (context.size == null) {
           return _question(
             context,
@@ -67,9 +81,16 @@ class ShoppingResponseGenerator {
             ? 'Good. You can ask: “Can I see this $product in ${context.color}?”'
             : 'Good choice for the practice. Try asking, “Could I see this $product in ${context.color}?”';
       case ShoppingIntent.priceInquiry:
+        context.setPending(
+          SmartMockPendingQuestion(
+            id: 'compare_products',
+            expected: SmartMockExpectedAnswer.yesNo,
+            entityHint: product,
+          ),
+        );
         return simple
-            ? 'Ask: “How much is this $product?”'
-            : 'A natural question is, “How much does this $product cost?” The practice does not use real prices.';
+            ? 'Ask: “How much is this $product?” Would you like help comparing similar products?'
+            : 'A natural question is, “How much does this $product cost?” Would you like help comparing similar products?';
       case ShoppingIntent.comparison:
         return simple
             ? 'Ask: “What is the difference between these products?”'
@@ -97,22 +118,67 @@ class ShoppingResponseGenerator {
             ? 'Ask: “Can I return or exchange this item?”'
             : 'You can ask, “Could you explain the return or exchange policy for this item?” Check the real shop’s policy before acting.';
       case ShoppingIntent.preference:
-        return context.currentProduct == null
-            ? _unknown(simple)
-            : simple
-            ? 'Good. What size and color do you prefer?'
-            : 'That preference helps. Which size and color would best match what you are looking for?';
+        if (context.currentProduct == null) return _unknown(context, simple);
+        context.setPending(
+          SmartMockPendingQuestion(
+            id: 'product_options',
+            expected: SmartMockExpectedAnswer.yesNo,
+            entityHint: product,
+          ),
+        );
+        return simple
+            ? 'Would you like to see options for $product?'
+            : 'Would you like to see size and color options that match that preference?';
       case ShoppingIntent.gratitude:
         return simple
             ? 'You are welcome.'
             : 'You’re welcome. Let me know what shopping phrase you would like to practise next.';
+      case ShoppingIntent.affirmation:
+        return _affirmationReply(context, simple);
+      case ShoppingIntent.rejection:
+        return _rejectionReply(context, simple);
       case ShoppingIntent.clarification:
         return simple
             ? 'Please tell me the product you want.'
             : 'Of course. Please tell me which product you are looking for, and we can practise one step at a time.';
       case ShoppingIntent.unknown:
-        return _unknown(simple);
+        return _unknown(context, simple);
     }
+  }
+
+  String _affirmationReply(ShoppingSessionContext context, bool simple) {
+    final pending = context.lastResolvedPending;
+    final product = pending?.entityHint ?? context.currentProduct ?? 'product';
+    if (pending?.id == 'product_options') {
+      context.awaiting = ShoppingAwaiting.size;
+      return _question(
+        context,
+        'size-$product',
+        simple
+            ? 'Great. What size $product would you like?'
+            : 'Perfect. What size would you ask for, and which color do you prefer?',
+      );
+    }
+    if (pending?.id == 'compare_products') {
+      return simple
+          ? 'Okay. Ask: “What is the difference between these products?”'
+          : 'Sure — you could ask, “Could you explain the main differences so I can compare these products?”';
+    }
+    return simple
+        ? 'Okay. What else would you like?'
+        : 'Sounds good. What shopping phrase would you like to practise next?';
+  }
+
+  String _rejectionReply(ShoppingSessionContext context, bool simple) {
+    final pending = context.lastResolvedPending;
+    if (pending?.id == 'product_options' || pending?.id == 'compare_products') {
+      return simple
+          ? 'No problem. What else are you looking for?'
+          : 'No problem. What else would you like to practise shopping for?';
+    }
+    return simple
+        ? 'Okay. What would you like instead?'
+        : 'Understood. What would you prefer to look at instead?';
   }
 
   String _colorQuestion(
@@ -134,9 +200,23 @@ class ShoppingResponseGenerator {
     );
   }
 
-  String _unknown(bool simple) => simple
-      ? 'Could you tell me which product you are looking for?'
-      : 'I didn’t quite understand. Could you tell me which product you are looking for?';
+  String _unknown(ShoppingSessionContext context, bool simple) {
+    final pending = context.pendingQuestion;
+    if (pending?.id == 'product_options') {
+      final product = pending?.entityHint ?? context.currentProduct ?? 'it';
+      return simple
+          ? 'Would you like to see options for $product?'
+          : 'Would you like to see size and color options for the $product?';
+    }
+    if (pending?.id == 'compare_products') {
+      return simple
+          ? 'Would you like help comparing similar products?'
+          : 'Would you like help comparing similar products, or something else?';
+    }
+    return simple
+        ? 'Could you tell me which product you are looking for?'
+        : 'I didn’t quite understand. Could you tell me which product you are looking for?';
+  }
 
   String _question(ShoppingSessionContext context, String id, String text) {
     if (!context.askedQuestionIds.add(id)) {

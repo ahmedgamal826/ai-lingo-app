@@ -1,12 +1,13 @@
 
 import 'dart:async';
 
+import 'package:ai_lingo_user_app/features/auth/models/app_user.dart';
+import 'package:ai_lingo_user_app/features/leaderboard/services/leaderboard_public_write.dart';
+import 'package:ai_lingo_user_app/features/leaderboard/services/leaderboard_service.dart';
 import 'package:ai_lingo_user_app/features/profile/services/profile_storge.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-
-import 'package:ai_lingo_user_app/features/auth/models/app_user.dart';
 
 // Error with a message that is safe to show to the user.
 class AuthException implements Exception {
@@ -122,6 +123,22 @@ class AuthService {
     }, SetOptions(merge: true))
         .catchError((Object e) {
       debugPrint('Creating users/${user.uid} failed: $e');
+    });
+
+    // 4) Public leaderboard stub (zeros). Rankings hide until first quiz.
+    // Fire-and-forget; requires Console rules that allow create on own uid.
+    _db
+        .collection(LeaderboardService.collectionPath)
+        .doc(user.uid)
+        .set(
+          LeaderboardPublicWrite.registrationPayload(
+            uid: user.uid,
+            displayName: name.trim(),
+          ),
+          SetOptions(merge: true),
+        )
+        .catchError((Object e) {
+      debugPrint('Creating leaderboard/${user.uid} failed: $e');
     });
   }
 

@@ -1,3 +1,4 @@
+import '../smart_mock_shared/smart_mock_dialogue.dart';
 import 'restaurant_entities.dart';
 import 'restaurant_intents.dart';
 import 'restaurant_knowledge.dart';
@@ -16,6 +17,43 @@ class RestaurantIntentDetector {
     final text = RestaurantTextNormalizer.normalize(rawMessage);
     if (text.isEmpty || RestaurantTextNormalizer.isLowSignal(rawMessage)) {
       return RestaurantIntent.unknown;
+    }
+
+    // Resolve pending AI questions before isolated keyword matching.
+    final pending = context.pendingQuestion;
+    if (pending != null) {
+      if (pending.expected == SmartMockExpectedAnswer.choice) {
+        final choice = SmartMockDialogue.matchChoice(
+          rawMessage,
+          pending.choices.isNotEmpty
+              ? pending.choices
+              : RestaurantKnowledge.cookingStyles,
+        );
+        if (choice != null) {
+          return RestaurantIntent.choiceAnswer;
+        }
+      }
+      if (pending.expected == SmartMockExpectedAnswer.yesNo ||
+          pending.expected == SmartMockExpectedAnswer.choice) {
+        final polarity = SmartMockDialogue.polarityOf(rawMessage);
+        if (polarity == SmartMockPolarity.affirmative &&
+            SmartMockDialogue.isMostlyPolar(rawMessage)) {
+          return RestaurantIntent.affirmation;
+        }
+        if (polarity == SmartMockPolarity.negative &&
+            SmartMockDialogue.isMostlyPolar(rawMessage)) {
+          return RestaurantIntent.rejection;
+        }
+        if (polarity == SmartMockPolarity.maybe &&
+            SmartMockDialogue.isMostlyPolar(rawMessage)) {
+          return RestaurantIntent.affirmation;
+        }
+      }
+      // Short entity answers while awaiting a food / order choice.
+      if (pending.expected == SmartMockExpectedAnswer.entity &&
+          entities.foods.isNotEmpty) {
+        return RestaurantIntent.foodRecommendation;
+      }
     }
 
     if (RestaurantTextNormalizer.containsAny(text, RestaurantKnowledge.gratitude)) {

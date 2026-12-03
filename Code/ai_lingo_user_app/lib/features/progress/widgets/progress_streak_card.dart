@@ -5,7 +5,16 @@ import '../../../core/theme/app_dimensions.dart';
 import '../widgets_core/custom_card.dart';
 
 class ProgressStreakCard extends StatelessWidget {
-  const ProgressStreakCard({super.key});
+  const ProgressStreakCard({
+    super.key,
+    required this.headline,
+    required this.body,
+    this.isLoading = false,
+  });
+
+  final String headline;
+  final String body;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -15,10 +24,10 @@ class ProgressStreakCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  '7 days. One great habit.',
-                  style: TextStyle(
+                  isLoading ? 'Loading streak…' : headline,
+                  style: const TextStyle(
                     color: AppColors.textPrimary,
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -37,7 +46,11 @@ class ProgressStreakCard extends StatelessWidget {
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.local_fire_department, size: 13, color: AppColors.warning),
+                    Icon(
+                      Icons.local_fire_department,
+                      size: 13,
+                      color: AppColors.warning,
+                    ),
                     SizedBox(width: 3),
                     Text(
                       'Streak',
@@ -53,9 +66,9 @@ class ProgressStreakCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          const Text(
-            'You practiced every day this week. Keep your\\nmomentum going!',
-            style: TextStyle(
+          Text(
+            isLoading ? 'Fetching your practice activity.' : body,
+            style: const TextStyle(
               color: AppColors.textSecondary,
               fontSize: 11,
               height: 1.45,

@@ -1,9 +1,10 @@
 import 'package:ai_lingo_user_app/core/theme/app_colors.dart';
-import 'package:ai_lingo_user_app/features/auth/widgets/custom_app_bar.dart';
-import 'package:ai_lingo_user_app/features/auth/widgets/custom_card.dart';
-import 'package:ai_lingo_user_app/features/auth/widgets/custom_text.dart';
+import 'package:ai_lingo_user_app/core/theme/app_dimensions.dart';
+import 'package:ai_lingo_user_app/core/theme/app_text_styles.dart';
 import 'package:ai_lingo_user_app/features/profile/services/settings_storage.dart';
 import 'package:ai_lingo_user_app/features/profile/views/legal_document_view.dart';
+import 'package:ai_lingo_user_app/features/profile/widgets/custom_card.dart';
+import 'package:ai_lingo_user_app/features/profile/widgets/profile_components.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -20,22 +21,24 @@ void _showAbout(BuildContext context) {
     context: context,
     builder: (dialogContext) => AlertDialog(
       backgroundColor: AppColors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 54,
-            height: 54,
+            width: 56,
+            height: 56,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: AppColors.primaryLight,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
             ),
             child: SvgPicture.asset(
               'assets/icons/info.svg',
-              width: 25,
-              height: 25,
+              width: 26,
+              height: 26,
               colorFilter: const ColorFilter.mode(
                 AppColors.primary,
                 BlendMode.srcIn,
@@ -43,39 +46,26 @@ void _showAbout(BuildContext context) {
             ),
           ),
           const SizedBox(height: 14),
-          const CustomText(
-            text: 'AI Lingo',
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-            maxLines: 1,
+          Text(
+            'AI Lingo',
+            style: AppTextStyles.greeting.copyWith(fontSize: 18),
           ),
           const SizedBox(height: 4),
-          const CustomText(
-            text: 'Version 1.0.0',
-            fontSize: 10,
-            color: AppColors.textSecondary,
-            maxLines: 1,
-          ),
+          Text('Version 1.0.0', style: AppTextStyles.meta),
           const SizedBox(height: 12),
-          const CustomText(
-            text:
-                'AI Lingo helps learners build language skills through guided practice and personalized learning. Practice vocabulary, improve your skills, and track your learning progress.',
-            fontSize: 11,
-            color: AppColors.textSecondary,
+          Text(
+            'AI Lingo helps learners build language skills through guided practice and personalized learning. Practice vocabulary, improve your skills, and track your learning progress.',
+            style: AppTextStyles.bodySecondary.copyWith(height: 1.5),
             textAlign: TextAlign.center,
-            height: 1.5,
-            maxLines: 8,
           ),
         ],
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),
-          child: const CustomText(
-            text: 'Close',
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: AppColors.primary,
+          child: Text(
+            'Close',
+            style: AppTextStyles.link.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
       ],
@@ -100,12 +90,18 @@ class SettingsView extends StatefulWidget {
 
 class _SettingsViewState extends State<SettingsView> {
   AppSettings _settings = const AppSettings();
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
     SettingsStorage.load().then((s) {
-      if (mounted) setState(() => _settings = s);
+      if (mounted) {
+        setState(() {
+          _settings = s;
+          _loading = false;
+        });
+      }
     });
   }
 
@@ -127,25 +123,17 @@ class _SettingsViewState extends State<SettingsView> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.primaryLight,
-      body: Column(
-        children: [
-          const AuthAppBar(title: 'Settings'),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+    return ProfilePage(
+      title: 'Settings',
+      child: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ProfileBody(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const CustomText(
-                    text: 'Notifications',
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    maxLines: 1,
-                  ),
-                  const SizedBox(height: 12),
-                  _Card(
+                  const SectionTitle('Notifications'),
+                  const SizedBox(height: AppDimensions.spaceMd),
+                  ProfileCard(
                     padding: const EdgeInsets.all(14),
                     child: Column(
                       children: [
@@ -153,8 +141,9 @@ class _SettingsViewState extends State<SettingsView> {
                           title: 'Practice reminders',
                           subtitle: 'Stay on top of what matters',
                           value: _settings.practiceReminders,
-                          onChanged: (v) =>
-                              _change(_settings.copyWith(practiceReminders: v)),
+                          onChanged: (v) => _change(
+                            _settings.copyWith(practiceReminders: v),
+                          ),
                         ),
                         const SizedBox(height: 16),
                         _SwitchRow(
@@ -175,15 +164,10 @@ class _SettingsViewState extends State<SettingsView> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  const CustomText(
-                    text: 'General',
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    maxLines: 1,
-                  ),
-                  const SizedBox(height: 12),
-                  _Card(
+                  const SizedBox(height: AppDimensions.spaceXl),
+                  const SectionTitle('General'),
+                  const SizedBox(height: AppDimensions.spaceMd),
+                  ProfileCard(
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     child: Column(
                       children: [
@@ -196,7 +180,10 @@ class _SettingsViewState extends State<SettingsView> {
                             'Privacy & security',
                           ),
                         ),
-                        const _Line(),
+                        const Divider(
+                          height: 1,
+                          color: AppColors.indicatorInactive,
+                        ),
                         _LinkRow(
                           icon: 'assets/icons/file-text.svg',
                           title: 'Terms of Service',
@@ -206,7 +193,10 @@ class _SettingsViewState extends State<SettingsView> {
                             'Terms of Service',
                           ),
                         ),
-                        const _Line(),
+                        const Divider(
+                          height: 1,
+                          color: AppColors.indicatorInactive,
+                        ),
                         _LinkRow(
                           icon: 'assets/icons/info.svg',
                           title: 'About AI-Lingo',
@@ -216,53 +206,19 @@ class _SettingsViewState extends State<SettingsView> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 48),
-                  const Center(
-                    child: CustomText(
-                      text:
-                          'Built for better conversations.\nYour preferences are saved automatically.',
-                      fontSize: 10,
-                      color: AppColors.textSecondary,
+                  const SizedBox(height: 40),
+                  Center(
+                    child: Text(
+                      'Built for better conversations.\nYour preferences are saved automatically.',
+                      style: AppTextStyles.meta.copyWith(height: 1.45),
                       textAlign: TextAlign.center,
-                      height: 1.4,
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-        ],
-      ),
     );
   }
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.child, required this.padding});
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
-    child: CustomCard(
-      backgroundColor: AppColors.white,
-      elevation: 0,
-      borderRadius: BorderRadius.circular(18),
-      padding: padding,
-      child: child,
-    ),
-  );
-}
-
-class _Line extends StatelessWidget {
-  const _Line();
-  @override
-  Widget build(BuildContext context) => const Divider(
-    height: 1,
-    thickness: 1,
-    color: AppColors.indicatorInactive,
-  );
 }
 
 class _SwitchRow extends StatelessWidget {
@@ -286,23 +242,16 @@ class _SwitchRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CustomText(
-                text: title,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                maxLines: 1,
+              Text(
+                title,
+                style: AppTextStyles.cardTitle.copyWith(fontSize: 13),
               ),
-              const SizedBox(height: 4),
-              CustomText(
-                text: subtitle,
-                fontSize: 10,
-                color: AppColors.textSecondary,
-                maxLines: 1,
-              ),
+              const SizedBox(height: 3),
+              Text(subtitle, style: AppTextStyles.meta),
             ],
           ),
         ),
-        Switch(
+        Switch.adaptive(
           value: value,
           onChanged: onChanged,
           activeThumbColor: AppColors.white,
@@ -333,22 +282,23 @@ class _LinkRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           children: [
             Container(
-              width: 32,
-              height: 32,
+              width: 36,
+              height: 36,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
               ),
               child: SvgPicture.asset(
                 icon,
-                width: 16,
-                height: 16,
+                width: 17,
+                height: 17,
                 colorFilter: const ColorFilter.mode(
                   AppColors.primary,
                   BlendMode.srcIn,
@@ -357,11 +307,11 @@ class _LinkRow extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: CustomText(
-                text: title,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
+              child: Text(
+                title,
+                style: AppTextStyles.cardTitle.copyWith(fontSize: 13),
                 maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
             if (badge != null) ...[
@@ -369,8 +319,8 @@ class _LinkRow extends StatelessWidget {
               const SizedBox(width: 8),
             ],
             const Icon(
-              Icons.chevron_right,
-              size: 18,
+              Icons.chevron_right_rounded,
+              size: 20,
               color: AppColors.textSecondary,
             ),
           ],

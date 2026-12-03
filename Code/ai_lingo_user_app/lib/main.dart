@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:ai_lingo_user_app/features/auth/views/splash_view.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -52,13 +54,13 @@ Future<void> _activateAppCheck() async {
         providerApple: const AppleAppAttestWithDeviceCheckFallbackProvider(),
       );
     }
-    // Prefetch attestation so the first Gemini call is less likely to stall
-    // waiting for an App Check token (token value is never logged).
-    try {
-      await FirebaseAppCheck.instance.getToken();
-    } catch (error) {
-      debugPrint('App Check token prefetch failed: $error');
-    }
+    // Prefetch in the background — do not block first frame / splash.
+    // (Awaiting getToken here was delaying Home navigation.)
+    unawaited(
+      FirebaseAppCheck.instance.getToken().then((_) {}, onError: (Object error) {
+        debugPrint('App Check token prefetch failed: $error');
+      }),
+    );
   } catch (error, stack) {
     // Do not crash app startup if App Check activation fails in debug.
     // Gemini calls may still fail until Console + token are configured.
