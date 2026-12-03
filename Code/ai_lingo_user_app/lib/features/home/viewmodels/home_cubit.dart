@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/constants/app_strings.dart';
@@ -10,6 +12,7 @@ import '../../scenarios/services/practise_session_service.dart';
 import '../../scenarios/viewmodels/scenarios_state.dart';
 import '../../vocabulary/services/vocabulary_pronunciation_service.dart';
 import '../../vocabulary/services/vocabulary_service.dart';
+import '../../notifications/services/user_notifications_service.dart';
 import '../models/home_models.dart';
 import 'home_state.dart';
 
@@ -31,6 +34,7 @@ class HomeCubit extends Cubit<HomeState> {
         _profile = profile ?? const LearnerProfileModel(),
         super(_initialState(profile ?? const LearnerProfileModel())) {
     refreshHomeData();
+    listenToUnreadNotifications();
   }
 
   static HomeState _initialState(LearnerProfileModel profile) {
@@ -58,10 +62,29 @@ class HomeCubit extends Cubit<HomeState> {
   LearnerProfileModel _profile;
 
   Future<void>? _refreshFuture;
+  StreamSubscription<int>? _unreadSubscription;
   bool _hasLoadedPracticeStats = false;
   bool _hasLoadedVocabulary = false;
 
   LearnerProfileModel get profile => _profile;
+
+  void listenToUnreadNotifications() {
+    try {
+      _unreadSubscription ??= UserNotificationsService()
+          .watchUnreadCount()
+          .listen((count) {
+        if (!isClosed) emit(state.copyWith(unreadCount: count));
+      });
+    } catch (_) {
+      // Home remains usable when authentication is not ready yet.
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    await _unreadSubscription?.cancel();
+    await super.close();
+  }
 
   /// Keeps Home greeting / daily goal in sync with Profile preferences.
   void syncProfile(LearnerProfileModel profile) {

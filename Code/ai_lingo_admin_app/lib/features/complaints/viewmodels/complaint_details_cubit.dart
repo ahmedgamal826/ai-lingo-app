@@ -43,7 +43,12 @@ class ComplaintDetailsCubit extends Cubit<ComplaintDetailsState> {
     }
 
     try {
-      final item = await _service.fetchComplaintById(complaintId);
+      var item = await _service.fetchComplaintById(complaintId);
+      // Opening a pending complaint means the admin has viewed it.
+      if (item.status == ComplaintStatus.pending) {
+        await _service.updateStatus(complaintId, ComplaintStatus.inProgress);
+        item = await _service.fetchComplaintById(complaintId);
+      }
       if (isClosed) return;
       emit(
         state.copyWith(

@@ -81,6 +81,9 @@ class FirestoreComplaintsService implements ComplaintsService {
   Future<void> updateStatus(String complaintId, ComplaintStatus status) async {
     final user = _auth.currentUser;
     if (user == null) throw StateError('Admin is not signed in.');
+    final complaintRef = _collection.doc(complaintId);
+    final before = await complaintRef.get();
+    final previous = before.data() ?? <String, dynamic>{};
     final data = <String, dynamic>{
       'status': status.name,
       'updatedAt': FieldValue.serverTimestamp(),
@@ -92,7 +95,28 @@ class FirestoreComplaintsService implements ComplaintsService {
     if (status == ComplaintStatus.resolved) {
       data['resolvedAt'] = FieldValue.serverTimestamp();
     }
-    await _collection.doc(complaintId).update(data);
+    await complaintRef.update(data);
+    if (status == ComplaintStatus.inProgress &&
+        previous['status'] != ComplaintStatus.inProgress.name) {
+      await _notifyLearner(
+        previous,
+        title: 'Your complaint was viewed',
+        body: 'The admin has viewed your complaint "${previous['title'] ?? 'Complaint'}" and is reviewing it.',
+        type: 'complaint_status',
+        complaintId: complaintId,
+        status: status.name,
+      );
+    } else if (status == ComplaintStatus.resolved &&
+        previous['status'] != ComplaintStatus.resolved.name) {
+      await _notifyLearner(
+        previous,
+        title: 'Complaint status updated',
+        body: 'Your complaint "${previous['title'] ?? 'Complaint'}" is now Resolved.',
+        type: 'complaint_status',
+        complaintId: complaintId,
+        status: status.name,
+      );
+    }
   }
 
   @override
@@ -114,8 +138,44 @@ class FirestoreComplaintsService implements ComplaintsService {
     if (request.status == ComplaintStatus.resolved) {
       data['resolvedAt'] = FieldValue.serverTimestamp();
     }
-    await _collection.doc(request.complaintId).update(data);
+    final complaintRef = _collection.doc(request.complaintId);
+    final before = await complaintRef.get();
+    final previous = before.data() ?? <String, dynamic>{};
+    await complaintRef.update(data);
+    await _notifyLearner(
+      previous,
+      title: 'Admin replied to your complaint',
+      body: 'The admin replied to "${previous['title'] ?? 'your complaint'}". Status: ${request.status.name}.',
+      type: 'complaint_reply',
+      complaintId: request.complaintId,
+      status: request.status.name,
+    );
     return fetchComplaintById(request.complaintId);
+  }
+
+  Future<void> _notifyLearner(
+    Map<String, dynamic> complaint, {
+    required String title,
+    required String body,
+    required String type,
+    required String complaintId,
+    required String status,
+  }) async {
+    final uid = (complaint['userId'] ?? '').toString().trim();
+    if (uid.isEmpty) return;
+    try {
+      await _db.collection('users').doc(uid).collection('notifications').add({
+        'title': title,
+        'body': body,
+        'type': type,
+        'relatedId': complaintId,
+        'status': status,
+        'isRead': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {
+      // Keep complaint workflow successful if notification rules are not yet configured.
+    }
   }
 
   ComplaintItem _fromDocument(QueryDocumentSnapshot<Map<String,dynamic>> doc) =>

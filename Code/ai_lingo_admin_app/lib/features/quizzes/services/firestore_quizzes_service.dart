@@ -383,12 +383,37 @@ class FirestoreQuizzesService implements QuizzesService {
       DateTime opens,
       DateTime closes,
       ) async {
-    await _quizzes.doc(quizId).update({
+    final quizRef = _quizzes.doc(quizId);
+    await quizRef.update({
       'published': true,
       'opensAt': Timestamp.fromDate(opens),
       'closesAt': Timestamp.fromDate(closes),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+
+    try {
+      final quizSnapshot = await quizRef.get();
+      final quizTitle = (quizSnapshot.data()?['title'] as String?) ?? 'New quiz';
+      final users = await _db.collection('users').get();
+      for (var offset = 0; offset < users.docs.length; offset += 450) {
+        final batch = _db.batch();
+        for (final learner in users.docs.skip(offset).take(450)) {
+          final notification = learner.reference.collection('notifications').doc();
+          batch.set(notification, {
+            'title': 'New quiz added',
+            'body': 'The admin added "$quizTitle" on ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}.',
+            'type': 'quiz',
+            'relatedId': quizId,
+            'status': 'published',
+            'isRead': false,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
+        await batch.commit();
+      }
+    } catch (_) {
+      // Publishing remains successful if learner notification writes are blocked.
+    }
   }
 
   @override

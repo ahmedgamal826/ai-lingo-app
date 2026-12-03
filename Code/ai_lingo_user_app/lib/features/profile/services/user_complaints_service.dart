@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../notifications/services/user_notifications_service.dart';
 
 class UserComplaint {
   const UserComplaint({required this.id, required this.title, required this.category,
@@ -81,6 +82,13 @@ class UserComplaintsService {
       'resolvedAt': null,
       'repliedAt': null,
     });
+    await UserNotificationsService.addForCurrentUser(
+      title: 'Complaint submitted',
+      body: 'Your complaint "${title.trim()}" was submitted. Current status: Pending.',
+      type: 'complaint',
+      relatedId: ref.id,
+      status: 'pending',
+    );
     return ref.id;
   }
 }

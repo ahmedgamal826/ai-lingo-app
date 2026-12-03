@@ -30,7 +30,7 @@ class HomeState {
       userName: 'Alex',
       levelLabel: 'B1 Intermediate · Keep it going!',
       rank: 12,
-      unreadCount: 3,
+      unreadCount: 0,
       streakLabel: '🔥 0-day streak',
       minutesDone: 0,
       minutesGoal: 15,

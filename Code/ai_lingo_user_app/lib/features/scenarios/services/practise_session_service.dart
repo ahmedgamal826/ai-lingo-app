@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../notifications/services/user_notifications_service.dart';
+
 import '../../../core/services/firestore_service.dart';
 import '../models/conversation_models.dart';
 import '../models/practise_session_models.dart';
@@ -165,6 +167,13 @@ class FirestorePractiseSessionService implements PractiseSessionService {
         return;
       }
       await ref.set(record.toMap(useServerTimestamps: true));
+      await UserNotificationsService.addForCurrentUser(
+        title: 'Practice started',
+        body: 'You opened "${scenario.title}". Continue and complete this practice.',
+        type: 'practice',
+        relatedId: sessionId,
+        status: PractiseSessionStatus.inProgress,
+      );
     });
 
     return record;
@@ -219,13 +228,23 @@ class FirestorePractiseSessionService implements PractiseSessionService {
   @override
   Future<void> reopenSession({required String sessionId}) async {
     await _db.guardAction(() async {
-      await _sessions.doc(sessionId).set(
+      final ref = _sessions.doc(sessionId);
+      final snapshot = await ref.get();
+      final name = snapshot.data()?['scenarioName']?.toString() ?? 'Practice';
+      await ref.set(
         {
           'status': PractiseSessionStatus.inProgress,
           'updatedAt': FieldValue.serverTimestamp(),
           // Keep evaluation map intact for history / reopening scores.
         },
         SetOptions(merge: true),
+      );
+      await UserNotificationsService.addForCurrentUser(
+        title: 'Practice opened',
+        body: 'You opened "$name". Continue and complete this practice.',
+        type: 'practice',
+        relatedId: sessionId,
+        status: PractiseSessionStatus.inProgress,
       );
     });
   }

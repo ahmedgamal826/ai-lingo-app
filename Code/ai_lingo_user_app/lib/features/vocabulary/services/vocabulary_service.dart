@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../notifications/services/user_notifications_service.dart';
 
 /// Stores vocabulary words under users/{uid}/vocabulary/{wordId}.
 class VocabularyService {
@@ -108,6 +109,13 @@ class VocabularyService {
       'createdAt': now,
       'updatedAt': now,
     });
+    final word = (data['word'] ?? data['term'] ?? 'a new word').toString();
+    await UserNotificationsService.addForCurrentUser(
+      title: 'New vocabulary word added',
+      body: 'You added "$word" to your vocabulary.',
+      type: 'vocabulary',
+      relatedId: doc.id,
+    );
     return doc.id;
   }
 
