@@ -20,6 +20,36 @@ class _NotificationsViewState extends State<NotificationsView> {
   final UserNotificationsService _service = UserNotificationsService();
   bool _unreadOnly = false;
 
+  Future<void> _confirmDelete(UserNotification item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete notification?'),
+        content: const Text('Are you sure you want to delete this notification?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      try {
+        await _service.deleteNotification(item.id);
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not delete notification. Please try again.')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<LearnerProfileCubit, LearnerProfileState>(
@@ -89,6 +119,7 @@ class _NotificationsViewState extends State<NotificationsView> {
                         onTap: () {
                           if (!item.isRead) _service.markRead(item.id);
                         },
+                        onLongPress: () => _confirmDelete(item),
                       ),
                 ],
               );
@@ -134,6 +165,7 @@ class _NotificationCard extends StatelessWidget {
     required this.time,
     required this.unread,
     required this.onTap,
+    required this.onLongPress,
   });
 
   final String icon;
@@ -142,6 +174,7 @@ class _NotificationCard extends StatelessWidget {
   final String time;
   final bool unread;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -151,6 +184,7 @@ class _NotificationCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
+          onLongPress: onLongPress,
           borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
           child: Container(
             padding: const EdgeInsets.all(14),

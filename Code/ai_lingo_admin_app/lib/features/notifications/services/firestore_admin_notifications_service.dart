@@ -132,6 +132,39 @@ class FirestoreAdminNotificationsService {
     });
   }
 
+  Future<void> deleteNotification(String id) async {
+    if (id.isEmpty) return;
+    await _ensureAdminSignedIn();
+
+    // Practice notifications are grouped by day in the UI, so delete every
+    // underlying event represented by that grouped notification.
+    if (id.startsWith('practice_open_')) {
+      final day = id.substring('practice_open_'.length);
+      final snapshot = await _events.where('type', isEqualTo: 'practice_open').get();
+      final matching = snapshot.docs.where((doc) {
+        final data = doc.data();
+        final timestamp = data['createdAt'] is Timestamp
+            ? (data['createdAt'] as Timestamp).toDate()
+            : null;
+        final eventDay = (data['practiceDate'] ??
+                (timestamp == null ? '' : _dayKey(timestamp)))
+            .toString();
+        return eventDay == day;
+      }).toList();
+
+      for (var start = 0; start < matching.length; start += 450) {
+        final batch = _db.batch();
+        for (final doc in matching.skip(start).take(450)) {
+          batch.delete(doc.reference);
+        }
+        await batch.commit();
+      }
+      return;
+    }
+
+    await _events.doc(id).delete();
+  }
+
   Future<void> markAllAsRead() async {
     await _ensureAdminSignedIn();
     final snapshot = await _events.get();

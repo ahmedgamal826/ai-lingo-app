@@ -47,6 +47,36 @@ class _NotificationsViewState extends State<NotificationsView> {
     }
   }
 
+  Future<void> _confirmDelete(NotificationData item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete notification?'),
+        content: const Text('Are you sure you want to delete this notification?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      try {
+        await _service.deleteNotification(item.id);
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not delete notification. Please try again.')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -90,6 +120,7 @@ class _NotificationsViewState extends State<NotificationsView> {
                           NotificationCard(
                             data: item,
                             onTap: () => _markAsRead(item),
+                            onLongPress: () => _confirmDelete(item),
                           ),
                           SizedBox(height: 12.h),
                         ],

@@ -13,15 +13,19 @@ class NotificationCard extends StatelessWidget {
     super.key,
     required this.data,
     required this.onTap,
+    required this.onLongPress,
   });
 
   final NotificationData data;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final tinted = data.unread;
-    return CustomCard(
+    return GestureDetector(
+      onLongPress: onLongPress,
+      child: CustomCard(
       onTap: onTap,
       elevation: 0,
       padding: EdgeInsets.fromLTRB(12.w, 12.h, 12.w, 10.h),
@@ -82,6 +86,7 @@ class NotificationCard extends StatelessWidget {
               ),
             ),
         ],
+      ),
       ),
     );
   }
