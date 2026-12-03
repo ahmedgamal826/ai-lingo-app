@@ -6,6 +6,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../complaints/views/complaints_view.dart';
 import '../../notifications/views/broadcast_announcement_view.dart';
 import '../../notifications/views/notifications_view.dart';
+import '../../notifications/services/firestore_admin_notifications_service.dart';
+import '../../notifications/widgets/notification_data.dart';
 import '../../quizzes/models/quiz_models.dart';
 import '../../quizzes/viewmodels/quizzes_cubit.dart';
 import '../../quizzes/viewmodels/quizzes_state.dart';
@@ -357,8 +359,17 @@ class DashboardView extends StatelessWidget {
                   bottom: false,
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 12.h),
-                    child: DashboardHeader(
-                      onBellTap: () => _openNotifications(context),
+                    child: StreamBuilder<List<NotificationData>>(
+                      stream: FirestoreAdminNotificationsService().watchNotifications(),
+                      builder: (context, snapshot) {
+                        final unreadCount = snapshot.hasData
+                            ? snapshot.data!.where((item) => item.unread).length
+                            : 0;
+                        return DashboardHeader(
+                          onBellTap: () => _openNotifications(context),
+                          unreadCount: unreadCount,
+                        );
+                      },
                     ),
                   ),
                 ),

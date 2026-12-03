@@ -213,20 +213,36 @@ class FirestorePractiseSessionService implements PractiseSessionService {
         },
         SetOptions(merge: true),
       );
-      // Notify the admin once, when the first AI reply is persisted.
+      // Notify the admin and learner once, when the first AI reply is persisted.
       if (!message.isUser) {
         final sessionRef = _sessions.doc(sessionId);
         final sessionSnapshot = await sessionRef.get();
         final sessionData = sessionSnapshot.data() ?? <String, dynamic>{};
+        final scenarioName =
+            (sessionData['scenarioName'] as String?) ?? 'Practice';
+        final updates = <String, dynamic>{};
+
         if (sessionData['adminAiChatNotified'] != true) {
           await AdminActivityNotificationsService().recordAiChatStarted(
             sessionId: sessionId,
-            scenarioName: (sessionData['scenarioName'] as String?) ?? 'Practice',
+            scenarioName: scenarioName,
           );
-          await sessionRef.set(
-            {'adminAiChatNotified': true},
-            SetOptions(merge: true),
+          updates['adminAiChatNotified'] = true;
+        }
+
+        if (sessionData['userAiChatNotified'] != true) {
+          await UserNotificationsService.addForCurrentUser(
+            title: 'AI practice started',
+            body: 'You started an AI chat in "$scenarioName". Continue the conversation and complete your practice.',
+            type: 'ai_chat',
+            relatedId: sessionId,
+            status: PractiseSessionStatus.inProgress,
           );
+          updates['userAiChatNotified'] = true;
+        }
+
+        if (updates.isNotEmpty) {
+          await sessionRef.set(updates, SetOptions(merge: true));
         }
       }
     });
