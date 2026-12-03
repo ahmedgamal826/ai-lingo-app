@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../notifications/services/user_notifications_service.dart';
+import '../../notifications/services/admin_activity_notifications_service.dart';
 
 import '../../../core/services/firestore_service.dart';
 import '../models/conversation_models.dart';
@@ -163,10 +164,16 @@ class FirestorePractiseSessionService implements PractiseSessionService {
       final ref = _sessions.doc(sessionId);
       final existing = await ref.get();
       if (existing.exists) {
-        // Idempotent create — keep the original session document.
+        // Keep the original session document, but still record today's open.
+        await AdminActivityNotificationsService().recordPracticeOpened(
+          sessionId: sessionId,
+        );
         return;
       }
       await ref.set(record.toMap(useServerTimestamps: true));
+      await AdminActivityNotificationsService().recordPracticeOpened(
+        sessionId: sessionId,
+      );
       await UserNotificationsService.addForCurrentUser(
         title: 'Practice started',
         body: 'You opened "${scenario.title}". Continue and complete this practice.',
@@ -206,6 +213,22 @@ class FirestorePractiseSessionService implements PractiseSessionService {
         },
         SetOptions(merge: true),
       );
+      // Notify the admin once, when the first AI reply is persisted.
+      if (!message.isUser) {
+        final sessionRef = _sessions.doc(sessionId);
+        final sessionSnapshot = await sessionRef.get();
+        final sessionData = sessionSnapshot.data() ?? <String, dynamic>{};
+        if (sessionData['adminAiChatNotified'] != true) {
+          await AdminActivityNotificationsService().recordAiChatStarted(
+            sessionId: sessionId,
+            scenarioName: (sessionData['scenarioName'] as String?) ?? 'Practice',
+          );
+          await sessionRef.set(
+            {'adminAiChatNotified': true},
+            SetOptions(merge: true),
+          );
+        }
+      }
     });
   }
 
