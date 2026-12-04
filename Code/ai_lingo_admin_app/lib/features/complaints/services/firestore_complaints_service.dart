@@ -14,7 +14,8 @@ class FirestoreComplaintsService implements ComplaintsService {
   CollectionReference<Map<String, dynamic>> get _collection =>
       _db.collection('complaints');
 
-  Stream<void> watchChanges() => _collection.snapshots().map((_) {});
+  Stream<void> watchChanges() =>
+    _collection.snapshots().skip(1).map((_) {});
 
   @override
   Future<List<String>> fetchCategories() async {
