@@ -141,7 +141,7 @@ class _ProgressViewState extends State<ProgressView> {
                                 value: state.showPracticePlaceholders
                                     ? '--'
                                     : '${state.conversationsCompleted}',
-                                label: 'Conversations completed',
+                                label: 'Conversations',
                               ),
                             ),
                             const SizedBox(width: 10),
