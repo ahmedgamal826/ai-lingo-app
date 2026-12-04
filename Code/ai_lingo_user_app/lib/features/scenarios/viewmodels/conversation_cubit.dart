@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/services/firestore_service.dart';
+import '../../notifications/services/admin_activity_notifications_service.dart';
 import '../data/scenario_conversation_profiles.dart';
 import '../models/conversation_models.dart';
 import '../models/practise_session_models.dart';
@@ -644,6 +645,7 @@ class ConversationCubit extends Cubit<ConversationState> {
   Future<void> sendMessage(String rawText) async {
     final text = rawText.trim();
     if (text.isEmpty || !state.canSend || _isSending) return;
+    final isFirstUserMessage = !state.messages.any((message) => message.isUser);
     _isSending = true;
 
     final userMessage = ConversationMessage(
@@ -667,6 +669,12 @@ class ConversationCubit extends Cubit<ConversationState> {
     );
 
     await _persistMessage(userMessage);
+    if (isFirstUserMessage) {
+      await AdminActivityNotificationsService().recordAiChatStarted(
+        sessionId: state.sessionId,
+        scenarioName: state.scenario.title,
+      );
+    }
 
     try {
       final reply = await aiService.generateReply(

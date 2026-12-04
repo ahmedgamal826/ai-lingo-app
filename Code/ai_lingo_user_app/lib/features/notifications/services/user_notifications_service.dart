@@ -77,6 +77,11 @@ class UserNotificationsService {
         'readAt': FieldValue.serverTimestamp(),
       });
 
+  Future<void> deleteNotification(String id) async {
+    if (id.isEmpty) return;
+    await _notifications.doc(id).delete();
+  }
+
   Future<void> markAllRead() async {
     final snapshot = await _notifications.where('isRead', isEqualTo: false).get();
     final batch = _db.batch();

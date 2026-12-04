@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -32,7 +33,8 @@ class _ComplaintsViewBody extends StatefulWidget {
   const _ComplaintsViewBody();
 
   @override
-  State<_ComplaintsViewBody> createState() => _ComplaintsViewBodyState();
+  State<_ComplaintsViewBody> createState() =>
+      _ComplaintsViewBodyState();
 }
 
 class _ComplaintsViewBodyState extends State<_ComplaintsViewBody> {
@@ -54,6 +56,9 @@ class _ComplaintsViewBodyState extends State<_ComplaintsViewBody> {
     BuildContext context,
     ComplaintsState state,
   ) async {
+    // Get the Cubit before opening the Bottom Sheet.
+    final complaintsCubit = context.read<ComplaintsCubit>();
+
     var draftCategory = state.selectedCategory;
     var draftSort = state.sort;
 
@@ -62,14 +67,21 @@ class _ComplaintsViewBodyState extends State<_ComplaintsViewBody> {
       isScrollControlled: true,
       backgroundColor: AppColors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(20),
+        ),
       ),
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setModalState) {
             return SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                padding: const EdgeInsets.fromLTRB(
+                  20,
+                  16,
+                  20,
+                  20,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -78,18 +90,29 @@ class _ComplaintsViewBodyState extends State<_ComplaintsViewBody> {
                       AppStrings.complaintsFilterTitle,
                       style: AppTextStyles.complaintTitle,
                     ),
-                    const SizedBox(height: AppDimensions.spaceLg),
-                    Text('Category', style: AppTextStyles.filterMeta),
-                    const SizedBox(height: AppDimensions.spaceSm),
+                    const SizedBox(
+                      height: AppDimensions.spaceLg,
+                    ),
+                    Text(
+                      'Category',
+                      style: AppTextStyles.filterMeta,
+                    ),
+                    const SizedBox(
+                      height: AppDimensions.spaceSm,
+                    ),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
                         ChoiceChip(
-                          label: const Text(AppStrings.complaintsCategoryAll),
+                          label: const Text(
+                            AppStrings.complaintsCategoryAll,
+                          ),
                           selected: draftCategory == null,
                           onSelected: (_) {
-                            setModalState(() => draftCategory = null);
+                            setModalState(
+                              () => draftCategory = null,
+                            );
                           },
                         ),
                         for (final category in state.categories)
@@ -97,39 +120,56 @@ class _ComplaintsViewBodyState extends State<_ComplaintsViewBody> {
                             label: Text(category),
                             selected: draftCategory == category,
                             onSelected: (_) {
-                              setModalState(() => draftCategory = category);
+                              setModalState(
+                                () => draftCategory = category,
+                              );
                             },
                           ),
                       ],
                     ),
-                    const SizedBox(height: AppDimensions.spaceLg),
-                    Text('Sort', style: AppTextStyles.filterMeta),
-                    const SizedBox(height: AppDimensions.spaceSm),
+                    const SizedBox(
+                      height: AppDimensions.spaceLg,
+                    ),
+                    Text(
+                      'Sort',
+                      style: AppTextStyles.filterMeta,
+                    ),
+                    const SizedBox(
+                      height: AppDimensions.spaceSm,
+                    ),
                     _SortOption(
                       label: AppStrings.complaintsSortNewest,
-                      selected: draftSort == ComplaintSort.newestFirst,
+                      selected:
+                          draftSort == ComplaintSort.newestFirst,
                       onTap: () {
                         setModalState(
-                          () => draftSort = ComplaintSort.newestFirst,
+                          () => draftSort =
+                              ComplaintSort.newestFirst,
                         );
                       },
                     ),
                     _SortOption(
                       label: AppStrings.complaintsSortOldest,
-                      selected: draftSort == ComplaintSort.oldestFirst,
+                      selected:
+                          draftSort == ComplaintSort.oldestFirst,
                       onTap: () {
                         setModalState(
-                          () => draftSort = ComplaintSort.oldestFirst,
+                          () => draftSort =
+                              ComplaintSort.oldestFirst,
                         );
                       },
                     ),
-                    const SizedBox(height: AppDimensions.spaceMd),
+                    const SizedBox(
+                      height: AppDimensions.spaceMd,
+                    ),
                     ElevatedButton(
                       onPressed: () {
-                        context.read<ComplaintsCubit>().applyFilters(
+                        // Use the Cubit captured from the parent screen.
+                        complaintsCubit.applyFilters(
                           category: draftCategory,
                           sort: draftSort,
                         );
+
                         Navigator.pop(sheetContext);
                       },
                       style: ElevatedButton.styleFrom(
@@ -141,7 +181,9 @@ class _ComplaintsViewBodyState extends State<_ComplaintsViewBody> {
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      child: const Text(AppStrings.complaintsApply),
+                      child: const Text(
+                        AppStrings.complaintsApply,
+                      ),
                     ),
                   ],
                 ),
@@ -160,13 +202,17 @@ class _ComplaintsViewBodyState extends State<_ComplaintsViewBody> {
           previous.errorMessage != current.errorMessage &&
           current.errorMessage != null,
       listener: (context, state) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(state.errorMessage!)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(state.errorMessage!),
+          ),
+        );
       },
       builder: (context, state) {
         final cubit = context.read<ComplaintsCubit>();
-        if (!state.isSearchActive && _searchController.text.isNotEmpty) {
+
+        if (!state.isSearchActive &&
+            _searchController.text.isNotEmpty) {
           _searchController.clear();
         }
 
@@ -176,13 +222,19 @@ class _ComplaintsViewBodyState extends State<_ComplaintsViewBody> {
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 0),
+                  padding: const EdgeInsets.fromLTRB(
+                    20,
+                    12,
+                    12,
+                    0,
+                  ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment:
+                              CrossAxisAlignment.start,
                           children: [
                             Text(
                               AppStrings.complaintsTitle,
@@ -197,7 +249,8 @@ class _ComplaintsViewBodyState extends State<_ComplaintsViewBody> {
                         ),
                       ),
                       IconButton(
-                        onPressed: () => _openFilterSheet(context, state),
+                        onPressed: () =>
+                            _openFilterSheet(context, state),
                         icon: SvgPicture.asset(
                           AppAssets.slidersHorizontal,
                           width: 22,
@@ -209,7 +262,12 @@ class _ComplaintsViewBodyState extends State<_ComplaintsViewBody> {
                 ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                    padding: const EdgeInsets.fromLTRB(
+                      20,
+                      16,
+                      20,
+                      0,
+                    ),
                     child: Column(
                       children: [
                         ComplaintStatusTabs(
@@ -218,7 +276,9 @@ class _ComplaintsViewBodyState extends State<_ComplaintsViewBody> {
                           pendingCount: state.pendingCount,
                           onChanged: cubit.selectStatusTab,
                         ),
-                        const SizedBox(height: AppDimensions.spaceLg),
+                        const SizedBox(
+                          height: AppDimensions.spaceLg,
+                        ),
                         if (state.isSearchActive)
                           Row(
                             children: [
@@ -226,30 +286,40 @@ class _ComplaintsViewBodyState extends State<_ComplaintsViewBody> {
                                 child: TextField(
                                   controller: _searchController,
                                   autofocus: true,
-                                  onChanged: cubit.updateSearchQuery,
+                                  onChanged:
+                                      cubit.updateSearchQuery,
                                   decoration: InputDecoration(
-                                    hintText: AppStrings.complaintsSearchHint,
+                                    hintText: AppStrings
+                                        .complaintsSearchHint,
                                     isDense: true,
                                     filled: true,
                                     fillColor: AppColors.white,
-                                    contentPadding: const EdgeInsets.symmetric(
+                                    contentPadding:
+                                        const EdgeInsets.symmetric(
                                       horizontal: 14,
                                       vertical: 12,
                                     ),
                                     border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(14),
+                                      borderRadius:
+                                          BorderRadius.circular(14),
                                       borderSide: const BorderSide(
-                                        color: AppColors.indicatorInactive,
+                                        color: AppColors
+                                            .indicatorInactive,
                                       ),
                                     ),
-                                    enabledBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(14),
+                                    enabledBorder:
+                                        OutlineInputBorder(
+                                      borderRadius:
+                                          BorderRadius.circular(14),
                                       borderSide: const BorderSide(
-                                        color: AppColors.indicatorInactive,
+                                        color: AppColors
+                                            .indicatorInactive,
                                       ),
                                     ),
-                                    focusedBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(14),
+                                    focusedBorder:
+                                        OutlineInputBorder(
+                                      borderRadius:
+                                          BorderRadius.circular(14),
                                       borderSide: const BorderSide(
                                         color: AppColors.primary,
                                       ),
@@ -260,7 +330,8 @@ class _ComplaintsViewBodyState extends State<_ComplaintsViewBody> {
                               TextButton(
                                 onPressed: cubit.clearSearch,
                                 child: const Text(
-                                  AppStrings.complaintsClearSearch,
+                                  AppStrings
+                                      .complaintsClearSearch,
                                 ),
                               ),
                             ],
@@ -270,18 +341,26 @@ class _ComplaintsViewBodyState extends State<_ComplaintsViewBody> {
                             children: [
                               Expanded(
                                 child: GestureDetector(
-                                  onTap: () => _openFilterSheet(context, state),
+                                  onTap: () =>
+                                      _openFilterSheet(
+                                    context,
+                                    state,
+                                  ),
                                   child: Text(
                                     state.filterLabel,
-                                    style: AppTextStyles.filterMeta,
+                                    style:
+                                        AppTextStyles.filterMeta,
                                   ),
                                 ),
                               ),
                               InkWell(
-                                onTap: () => cubit.toggleSearch(true),
-                                borderRadius: BorderRadius.circular(20),
+                                onTap: () =>
+                                    cubit.toggleSearch(true),
+                                borderRadius:
+                                    BorderRadius.circular(20),
                                 child: Padding(
-                                  padding: const EdgeInsets.all(4),
+                                  padding:
+                                      const EdgeInsets.all(4),
                                   child: SvgPicture.asset(
                                     AppAssets.search,
                                     width: 18,
@@ -291,8 +370,12 @@ class _ComplaintsViewBodyState extends State<_ComplaintsViewBody> {
                               ),
                             ],
                           ),
-                        const SizedBox(height: AppDimensions.spaceLg),
-                        Expanded(child: _ComplaintsList(state: state)),
+                        const SizedBox(
+                          height: AppDimensions.spaceLg,
+                        ),
+                        Expanded(
+                          child: _ComplaintsList(state: state),
+                        ),
                       ],
                     ),
                   ),
@@ -324,8 +407,12 @@ class _SortOption extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       onTap: onTap,
       leading: Icon(
-        selected ? Icons.radio_button_checked : Icons.radio_button_off,
-        color: selected ? AppColors.primary : AppColors.textSecondary,
+        selected
+            ? Icons.radio_button_checked
+            : Icons.radio_button_off,
+        color: selected
+            ? AppColors.primary
+            : AppColors.textSecondary,
       ),
       title: Text(label),
     );
@@ -333,7 +420,9 @@ class _SortOption extends StatelessWidget {
 }
 
 class _ComplaintsList extends StatelessWidget {
-  const _ComplaintsList({required this.state});
+  const _ComplaintsList({
+    required this.state,
+  });
 
   final ComplaintsState state;
 
@@ -342,20 +431,26 @@ class _ComplaintsList extends StatelessWidget {
     final cubit = context.read<ComplaintsCubit>();
 
     if (state.isLoading && state.items.isEmpty) {
-      return const Center(child: CustomLoading());
+      return const Center(
+        child: CustomLoading(),
+      );
     }
 
-    if (state.status == ComplaintsStatus.error && state.items.isEmpty) {
+    if (state.status == ComplaintsStatus.error &&
+        state.items.isEmpty) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              state.errorMessage ?? AppStrings.somethingWentWrong,
+              state.errorMessage ??
+                  AppStrings.somethingWentWrong,
               style: AppTextStyles.filterMeta,
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: AppDimensions.spaceMd),
+            const SizedBox(
+              height: AppDimensions.spaceMd,
+            ),
             TextButton(
               onPressed: cubit.refresh,
               child: const Text(AppStrings.retry),
@@ -378,12 +473,20 @@ class _ComplaintsList extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.only(bottom: 20),
       itemCount: state.items.length + 1,
-      separatorBuilder: (context, index) => const SizedBox(height: AppDimensions.spaceLg),
+      separatorBuilder: (context, index) =>
+          const SizedBox(
+        height: AppDimensions.spaceLg,
+      ),
       itemBuilder: (context, index) {
         if (index == state.items.length) {
-          return _LoadMoreFooter(state: state, onLoadMore: cubit.loadMore);
+          return _LoadMoreFooter(
+            state: state,
+            onLoadMore: cubit.loadMore,
+          );
         }
+
         final item = state.items[index];
+
         return ComplaintCard(
           item: item,
           onTap: () async {
@@ -391,6 +494,7 @@ class _ComplaintsList extends StatelessWidget {
               context,
               complaint: item,
             );
+
             if (updated == true && context.mounted) {
               await cubit.refresh();
             }
@@ -402,7 +506,10 @@ class _ComplaintsList extends StatelessWidget {
 }
 
 class _LoadMoreFooter extends StatelessWidget {
-  const _LoadMoreFooter({required this.state, required this.onLoadMore});
+  const _LoadMoreFooter({
+    required this.state,
+    required this.onLoadMore,
+  });
 
   final ComplaintsState state;
   final VoidCallback onLoadMore;
@@ -412,7 +519,9 @@ class _LoadMoreFooter extends StatelessWidget {
     if (state.isLoadingMore) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 8),
-        child: Center(child: CustomLoading()),
+        child: Center(
+          child: CustomLoading(),
+        ),
       );
     }
 
@@ -423,7 +532,9 @@ class _LoadMoreFooter extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
-              state.hasMore ? '${state.showingLabel} · ' : state.showingLabel,
+              state.hasMore
+                  ? '${state.showingLabel} · '
+                  : state.showingLabel,
               style: AppTextStyles.loadMore,
             ),
             if (state.hasMore)
