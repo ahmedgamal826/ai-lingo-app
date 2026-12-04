@@ -185,6 +185,7 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
                               icon: widget.isEditing
                                   ? null
                                   : Icons.arrow_forward_rounded,
+                              iconTrailing: true,
                               onTap: _start,
                               isLoading: _saving,
                             ),

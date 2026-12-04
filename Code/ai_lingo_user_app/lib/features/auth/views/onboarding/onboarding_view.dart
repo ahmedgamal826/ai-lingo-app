@@ -97,7 +97,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 children: [
                   const CustomText(
                     text: 'AI-Lingo.',
-                    fontSize: 13,
+                    fontSize: 16,
                     fontWeight: FontWeight.w800,
                     maxLines: 1,
                   ),
@@ -112,7 +112,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     },
                     child: const CustomText(
                       text: 'Skip',
-                      fontSize: 12,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
                       color: AppColors.textSecondary,
                       maxLines: 1,
                     ),
@@ -157,6 +158,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 text: _pages[_index].button,
                 onTap: _next,
                 icon: Icons.arrow_forward_rounded,
+                iconTrailing: true,
               ),
               const SizedBox(height: 20),
 
@@ -226,21 +228,21 @@ class _OnboardingPage extends StatelessWidget {
         // Eyebrow
         CustomText(
           text: data.eyebrow,
-          fontSize: 7,
-          letterSpacing: 0.5,
-          fontWeight: FontWeight.w700,
+          fontSize: 11,
+          letterSpacing: 0.8,
+          fontWeight: FontWeight.w800,
           color: AppColors.primary,
           maxLines: 1,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
 
         // Headline
         CustomText(
           text: data.title,
-          fontSize: 26,
-          height: 30 / 26,
+          fontSize: 28,
+          height: 1.2,
           fontWeight: FontWeight.w800,
-          letterSpacing: -0.5,
+          letterSpacing: -0.3,
           maxLines: 2,
         ),
         const SizedBox(height: 12),
@@ -248,10 +250,11 @@ class _OnboardingPage extends StatelessWidget {
         // Description
         CustomText(
           text: data.description,
-          fontSize: 11,
-          height: 1.5,
+          fontSize: 14,
+          height: 1.45,
+          fontWeight: FontWeight.w500,
           color: AppColors.textSecondary,
-          maxLines: 3,
+          maxLines: 4,
         ),
       ],
     );

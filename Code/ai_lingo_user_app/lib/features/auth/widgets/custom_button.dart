@@ -14,6 +14,7 @@ class _ButtonBody extends StatelessWidget {
     this.onTap,
     this.width,
     this.icon,
+    this.iconTrailing = false,
     this.isLoading = false,
   });
 
@@ -23,8 +24,11 @@ class _ButtonBody extends StatelessWidget {
   final VoidCallback? onTap;
   final double? width;
 
-  /// Optional icon shown before the text (e.g. the arrow of "Next").
+  /// Optional icon beside the label.
   final IconData? icon;
+
+  /// When true, [icon] is drawn after the text (e.g. `Next →`).
+  final bool iconTrailing;
 
   /// Shows a spinner instead of the text and ignores taps.
   final bool isLoading;
@@ -54,16 +58,20 @@ class _ButtonBody extends StatelessWidget {
                 : Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (icon != null) ...[
-                        Icon(icon, size: 16, color: foreground),
-                        const SizedBox(width: 6),
+                      if (icon != null && !iconTrailing) ...[
+                        Icon(icon, size: 18, color: foreground),
+                        const SizedBox(width: 8),
                       ],
                       CustomText(
                         text: text,
                         color: foreground,
-                        fontSize: 14,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                       ),
+                      if (icon != null && iconTrailing) ...[
+                        const SizedBox(width: 8),
+                        Icon(icon, size: 18, color: foreground),
+                      ],
                     ],
                   ),
           ),
@@ -80,12 +88,14 @@ class CustomDarkButton extends StatelessWidget {
     required this.text,
     this.width,
     this.icon,
+    this.iconTrailing = false,
     this.isLoading = false,
   });
   final VoidCallback? onTap;
   final String text;
   final double? width;
   final IconData? icon;
+  final bool iconTrailing;
   final bool isLoading;
 
   @override
@@ -95,6 +105,7 @@ class CustomDarkButton extends StatelessWidget {
       onTap: onTap,
       width: width,
       icon: icon,
+      iconTrailing: iconTrailing,
       isLoading: isLoading,
       background: AppColors.primary,
       foreground: AppColors.white,
@@ -109,12 +120,14 @@ class CustomLightButton extends StatelessWidget {
     required this.text,
     this.width,
     this.icon,
+    this.iconTrailing = false,
     this.isLoading = false,
   });
   final VoidCallback? onTap;
   final String text;
   final double? width;
   final IconData? icon;
+  final bool iconTrailing;
   final bool isLoading;
 
   @override
@@ -124,6 +137,7 @@ class CustomLightButton extends StatelessWidget {
       onTap: onTap,
       width: width,
       icon: icon,
+      iconTrailing: iconTrailing,
       isLoading: isLoading,
       background: AppColors.primaryLight,
       foreground: AppColors.primary,
@@ -138,12 +152,14 @@ class CustomRedButton extends StatelessWidget {
     required this.text,
     this.width,
     this.icon,
+    this.iconTrailing = false,
     this.isLoading = false,
   });
   final VoidCallback? onTap;
   final String text;
   final double? width;
   final IconData? icon;
+  final bool iconTrailing;
   final bool isLoading;
 
   @override
@@ -153,6 +169,7 @@ class CustomRedButton extends StatelessWidget {
       onTap: onTap,
       width: width,
       icon: icon,
+      iconTrailing: iconTrailing,
       isLoading: isLoading,
       background: AppColors.errorLight,
       foreground: AppColors.danger,

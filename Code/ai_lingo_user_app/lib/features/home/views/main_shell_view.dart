@@ -68,8 +68,11 @@ class _MainShellViewState extends State<MainShellView> {
   @override
   void initState() {
     super.initState();
-    final profile = context.read<LearnerProfileCubit>().state.profile;
-    _homeCubit = HomeCubit(profile: profile);
+    final profileCubit = context.read<LearnerProfileCubit>();
+    // Reload after login — the cubit may have been created on splash
+    // before Firebase Auth had a signed-in user.
+    profileCubit.loadIdentity();
+    _homeCubit = HomeCubit(profile: profileCubit.state.profile);
     _progressCubit = ProgressCubit();
     _pages = [
       HomeView(showBottomNav: false, cubit: _homeCubit),

@@ -27,7 +27,7 @@ class Page1 extends StatelessWidget {
             const Text(
               'A little better, every day',
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
               ),
@@ -35,7 +35,11 @@ class Page1 extends StatelessWidget {
             const SizedBox(height: 4),
             const Text(
               'B1 Intermediate · 15 min / day',
-              style: TextStyle(fontSize: 7, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textSecondary,
+              ),
             ),
             const SizedBox(height: 8),
             Row(

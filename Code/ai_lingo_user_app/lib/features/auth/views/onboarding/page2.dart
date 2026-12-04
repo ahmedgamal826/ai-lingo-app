@@ -21,7 +21,11 @@ class Page2 extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: const Text(
               'Hi! What can I get you today?',
-              style: TextStyle(fontSize: 8, color: AppColors.textPrimary),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
         ),
@@ -35,7 +39,11 @@ class Page2 extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: const Text(
               "I'd love a cappuccino, please.",
-              style: TextStyle(fontSize: 8, color: AppColors.white),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.white,
+              ),
             ),
           ),
         ),

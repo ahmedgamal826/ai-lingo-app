@@ -23,7 +23,7 @@ void main() {
     await pumpShell(tester);
 
     expect(find.text('AI-Lingo.'), findsOneWidget);
-    expect(find.text('Hey, Alex 👋'), findsOneWidget);
+    expect(find.text('Hey, Learner 👋'), findsOneWidget);
     expect(find.text('Your daily momentum'), findsOneWidget);
     expect(find.text('Start Practicing'), findsOneWidget);
     expect(find.text('Home'), findsOneWidget);

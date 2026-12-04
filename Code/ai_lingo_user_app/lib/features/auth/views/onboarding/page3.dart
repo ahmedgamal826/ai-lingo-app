@@ -23,30 +23,38 @@ class Page3 extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
+                const Text(
                   'Possibility',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
                   ),
                 ),
                 SvgPicture.asset(
                   'assets/icons/volume.svg',
-                  width: 12,
-                  height: 12,
+                  width: 14,
+                  height: 14,
                 ),
               ],
             ),
             const SizedBox(height: 4),
             const Text(
               '/ˌpɒsəˈbɪləti/ · noun',
-              style: TextStyle(fontSize: 6, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textSecondary,
+              ),
             ),
             const SizedBox(height: 6),
             const Text(
               'A chance that something may happen.',
-              style: TextStyle(fontSize: 7, color: AppColors.textPrimary),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textPrimary,
+              ),
             ),
             const SizedBox(height: 8),
             const CustomStatusBadge(
