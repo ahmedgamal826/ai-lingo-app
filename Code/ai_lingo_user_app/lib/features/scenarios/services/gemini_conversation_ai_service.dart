@@ -315,6 +315,7 @@ class GeminiConversationAiService implements ConversationAiService {
 
     final future = () async {
       try {
+        _trace('request_awaiting_send phase=$phase id=$requestId');
         final response = await chat
             .sendMessage(Content.text(text))
             .timeout(requestTimeout);
@@ -398,6 +399,16 @@ class GeminiConversationAiService implements ConversationAiService {
     if (error is ConversationAiException) return error;
 
     final diagnostic = _diagnosticSummary(error);
+
+    if (error is TimeoutException) {
+      return ConversationAiException(
+        code: 'timeout',
+        userMessage:
+            'The AI partner took too long to reply. Check your connection and try again.',
+        cause: error,
+        diagnosticSummary: diagnostic,
+      );
+    }
 
     if (error is FirebaseException) {
       final code = error.code.toLowerCase();

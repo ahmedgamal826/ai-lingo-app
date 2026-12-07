@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -15,7 +17,6 @@ import '../services/mock_conversation_evaluation_service.dart';
 import '../services/practise_session_service.dart';
 import '../services/quota_fallback_conversation_ai_service.dart';
 import '../services/smart_mock_shared/scenario_smart_mock_ai_service.dart';
-import '../services/smart_mock_shared/scenario_smart_mock_resolver.dart';
 import 'conversation_state.dart';
 
 class ConversationCubit extends Cubit<ConversationState> {
@@ -150,11 +151,10 @@ class ConversationCubit extends Cubit<ConversationState> {
   /// Explicit launch mode for session creation / restoration.
   final PracticeLaunchMode launchMode;
 
-  /// Temporary: Gemini disabled for quota. Every scenario uses its Smart Mock
-  /// demo partner only (restaurant, job interview, travel, shopping, etc.).
+  /// Temporary diagnostic mode: Gemini only, with no Smart Mock fallback.
   @visibleForTesting
   static ConversationAiService defaultAiServiceFor(ScenarioItem scenario) {
-    return ScenarioSmartMockResolver.forScenario(scenario);
+    return GeminiConversationAiService();
   }
 
   @visibleForTesting
@@ -407,9 +407,7 @@ class ConversationCubit extends Cubit<ConversationState> {
         clearEvaluation: reopenForChat,
         isRestoredSession: true,
         canRetryRestore: false,
-        partnerAvailability: usingMockFallback
-            ? PartnerAvailability.demo
-            : aiService.availability,
+        partnerAvailability: _partnerAvailabilityForSession(usingMockFallback),
       ),
     );
   }
@@ -588,12 +586,20 @@ class ConversationCubit extends Cubit<ConversationState> {
         evaluation: loadedEvaluation,
         isRestoredSession: true,
         canRetryRestore: false,
-        partnerAvailability: record.usingMockFallback
-            ? PartnerAvailability.demo
-            : aiService.availability,
+        partnerAvailability: _partnerAvailabilityForSession(
+          record.usingMockFallback,
+        ),
       ),
     );
     return true;
+  }
+
+  PartnerAvailability _partnerAvailabilityForSession(bool usingMockFallback) {
+    final service = aiService;
+    if (service is QuotaFallbackConversationAiService && usingMockFallback) {
+      return PartnerAvailability.demo;
+    }
+    return service.availability;
   }
 
   void _hydrateAiServices({
@@ -670,9 +676,14 @@ class ConversationCubit extends Cubit<ConversationState> {
 
     await _persistMessage(userMessage);
     if (isFirstUserMessage) {
-      await AdminActivityNotificationsService().recordAiChatStarted(
-        sessionId: state.sessionId,
-        scenarioName: state.scenario.title,
+      // Never block the AI round-trip on admin activity logging.
+      unawaited(
+        AdminActivityNotificationsService()
+            .recordAiChatStarted(
+              sessionId: state.sessionId,
+              scenarioName: state.scenario.title,
+            )
+            .catchError((_) {}),
       );
     }
 

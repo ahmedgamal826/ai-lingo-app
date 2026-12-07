@@ -28,9 +28,9 @@ class HomeState {
 
   factory HomeState.initial() {
     return HomeState(
-      userInitials: 'AC',
-      userName: 'Alex',
-      levelLabel: 'B1 Intermediate · Keep it going!',
+      userInitials: 'L',
+      userName: 'Learner',
+      levelLabel: 'Intermediate · Keep it going!',
       rank: 0,
       unreadCount: 0,
       streakLabel: '🔥 0-day streak',

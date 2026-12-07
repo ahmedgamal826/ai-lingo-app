@@ -129,6 +129,53 @@ void main() {
     });
   });
 
+  group('conversation counting', () {
+    test('in-progress chats with messages count without needing End & evaluate',
+        () {
+      final snap = PractiseActivityMetrics.aggregate([
+        session(
+          id: 'open-chat',
+          status: PractiseSessionStatus.inProgress,
+          messageCount: 5,
+          startedAt: thursday.subtract(const Duration(minutes: 15)),
+          lastMessageAt: thursday,
+        ),
+        session(
+          id: 'empty-shell',
+          status: PractiseSessionStatus.inProgress,
+          messageCount: 0,
+          startedAt: thursday,
+        ),
+      ], now: thursday);
+
+      expect(snap.completedSessions, 1);
+      expect(snap.hasAverageScore, isFalse);
+      expect(snap.averageScorePercent, 0);
+      expect(snap.minutesToday, greaterThan(0));
+    });
+
+    test('keeps average score after session is reopened as inProgress', () {
+      final snap = PractiseActivityMetrics.aggregate([
+        session(
+          id: 'reopened',
+          status: PractiseSessionStatus.inProgress,
+          messageCount: 6,
+          startedAt: thursday.subtract(const Duration(minutes: 12)),
+          lastMessageAt: thursday,
+          overallScore: 74,
+          grammarScore: 70,
+          vocabularyScore: 78,
+          conversationScore: 74,
+        ),
+      ], now: thursday);
+
+      expect(snap.completedSessions, 1);
+      expect(snap.hasAverageScore, isTrue);
+      expect(snap.averageScorePercent, 74);
+      expect(snap.averageGrammarScore, 70);
+    });
+  });
+
   group('category averages', () {
     test('averages available category scores independently', () {
       final snap = PractiseActivityMetrics.aggregate([

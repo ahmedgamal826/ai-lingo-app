@@ -1,9 +1,9 @@
 class LearnerProfileModel {
   const LearnerProfileModel({
-    this.fullName = 'Alex Carter',
-    this.email = 'alex.carter@gmail.com',
-    this.university = 'University of Technology',
-    this.avatarInitials = 'AC',
+    this.fullName = 'Learner',
+    this.email = '',
+    this.university = '',
+    this.avatarInitials = 'L',
     this.level = 'Intermediate',
     this.dailyReminderEnabled = true,
     this.dailyReminderTime = '08:00 AM',

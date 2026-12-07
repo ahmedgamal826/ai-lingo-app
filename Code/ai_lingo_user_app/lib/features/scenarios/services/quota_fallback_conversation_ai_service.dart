@@ -133,6 +133,10 @@ class QuotaFallbackConversationAiService implements ConversationAiService {
     required String userMessage,
     String? levelLabel,
   }) async {
+    _trace(
+      'fallback_reply_started scenario=${profile.scenarioKey} '
+      'chars=${userMessage.trim().length}',
+    );
     _ensureFallbackHydrated(history, userMessage);
 
     final reply = await fallback.generateReply(
@@ -141,6 +145,10 @@ class QuotaFallbackConversationAiService implements ConversationAiService {
       history: history,
       userMessage: userMessage,
       levelLabel: levelLabel,
+    );
+    _trace(
+      'fallback_reply_completed scenario=${profile.scenarioKey} '
+      'replyChars=${reply.text.trim().length}',
     );
     // Internal marker that this turn came from local fallback, not Gemini.
     // Force AI sender so fallback replies never render as YOU.

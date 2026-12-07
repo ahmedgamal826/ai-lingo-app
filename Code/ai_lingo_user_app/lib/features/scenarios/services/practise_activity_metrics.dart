@@ -2,10 +2,14 @@ import '../models/practise_session_models.dart';
 
 /// Pure helpers for Home / Progress practice aggregates.
 ///
-/// Conversation rule: a unique completed session counts when it has real
-/// practice evidence — either enough messages (`messageCount >= 2`) **or** a
-/// persisted evaluation (covers older docs where `messageCount` was missing).
-/// Empty completed shells with neither messages nor evaluation are excluded.
+/// Conversation rule: a session counts when it has real practice evidence —
+/// either enough messages (`messageCount >= 2`) **or** a persisted evaluation
+/// (covers older docs where `messageCount` was missing).
+/// Empty shells with neither messages nor evaluation are excluded.
+///
+/// Minutes / streak / conversation count use that evidence even if the learner
+/// left without tapping End & evaluate. Average scores still require a saved
+/// evaluation on a completed session.
 class PractiseActivityMetrics {
   PractiseActivityMetrics._();
 
@@ -19,8 +23,12 @@ class PractiseActivityMetrics {
     return session.evaluation != null && session.evaluation!.isNotEmpty;
   }
 
+  /// Counts real practice conversations for Home / Progress.
+  ///
+  /// Includes in-progress sessions with enough chat evidence so leaving
+  /// without End & evaluate still reflects practice work.
   static bool isCountableConversation(PractiseSessionRecord session) {
-    return session.isCompleted && isMeaningfulSession(session);
+    return isMeaningfulSession(session);
   }
 
   /// Valid overall scores only — never treat missing/`--` as zero.
@@ -225,11 +233,10 @@ class PractiseActivityMetrics {
     var conversationCount = 0;
 
     for (final session in sessions) {
-      if (session.isCompleted) {
-        if (!isCountableConversation(session)) {
-          continue;
-        }
+      if (isCountableConversation(session)) {
         completed += 1;
+        // Use saved evaluation scores even if Continue Learning reopened the
+        // session (status back to inProgress while evaluation map remains).
         final overall = validOverallScore(session);
         if (overall != null) {
           scoreSum += overall;

@@ -153,7 +153,14 @@ class LeaderboardService {
             quizCount: quizCountOf(d),
           ),
         )
-        .where((row) => row.points > 0 || row.quizCount > 0)
+        // Keep learners with points/quizzes, and always keep the signed-in
+        // user even at 0 so they can see their own rank row.
+        .where(
+          (row) =>
+              row.points > 0 ||
+              row.quizCount > 0 ||
+              (uid != null && row.doc.userId == uid),
+        )
         .toList()
       ..sort((a, b) {
         final byPoints = b.points.compareTo(a.points);

@@ -46,11 +46,13 @@ class HomeCubit extends Cubit<HomeState> {
     LearnerProfileModel profile,
     LearnerProgressService progress,
   ) {
-    final firstName = profile.fullName.trim().split(RegExp(r'\s+')).first;
+    final firstName = _firstNameFrom(profile.fullName);
     progress.applyDailyGoalLabel(profile.dailyGoal);
     final base = HomeState.initial().copyWith(
-      userInitials: profile.avatarInitials,
-      userName: firstName.isEmpty ? HomeState.initial().userName : firstName,
+      userInitials: profile.avatarInitials.isEmpty
+          ? 'L'
+          : profile.avatarInitials,
+      userName: firstName,
       levelLabel: '${profile.level} · Keep it going!',
       minutesGoal: progress.minutesGoal,
     );
@@ -136,7 +138,7 @@ class HomeCubit extends Cubit<HomeState> {
   void syncProfile(LearnerProfileModel profile) {
     _profile = profile;
     _progress.applyDailyGoalLabel(profile.dailyGoal);
-    final firstName = profile.fullName.trim().split(RegExp(r'\s+')).first;
+    final firstName = _firstNameFrom(profile.fullName);
     final goal = _progress.minutesGoal;
     final percent = PractiseActivityMetrics.progressPercent(
       minutesDone: state.minutesDone,
@@ -145,13 +147,20 @@ class HomeCubit extends Cubit<HomeState> {
     if (isClosed) return;
     emit(
       state.copyWith(
-        userInitials: profile.avatarInitials,
-        userName: firstName.isEmpty ? state.userName : firstName,
+        userInitials: profile.avatarInitials.isEmpty
+            ? 'L'
+            : profile.avatarInitials,
+        userName: firstName,
         levelLabel: '${profile.level} · Keep it going!',
         minutesGoal: goal,
         progressPercent: percent,
       ),
     );
+  }
+
+  static String _firstNameFrom(String fullName) {
+    final first = fullName.trim().split(RegExp(r'\s+')).first;
+    return first.isEmpty ? 'Learner' : first;
   }
 
   /// Updates the selected bottom-navigation tab when Home owns its own nav.
