@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:ai_lingo_user_app/features/auth/views/splash_view.dart';
+import 'package:device_preview/device_preview.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -28,7 +29,12 @@ Future<void> main() async {
       systemNavigationBarDividerColor: AppColors.white,
     ),
   );
-  runApp(const ProfileFeatureProvider(child: AiLingoApp()));
+  runApp(
+    DevicePreview(
+      enabled: !kReleaseMode,
+      builder: (context) => const ProfileFeatureProvider(child: AiLingoApp()),
+    ),
+  );
 }
 
 /// Activates Firebase App Check after [Firebase.initializeApp].
@@ -57,9 +63,12 @@ Future<void> _activateAppCheck() async {
     // Prefetch in the background — do not block first frame / splash.
     // (Awaiting getToken here was delaying Home navigation.)
     unawaited(
-      FirebaseAppCheck.instance.getToken().then((_) {}, onError: (Object error) {
-        debugPrint('App Check token prefetch failed: $error');
-      }),
+      FirebaseAppCheck.instance.getToken().then(
+        (_) {},
+        onError: (Object error) {
+          debugPrint('App Check token prefetch failed: $error');
+        },
+      ),
     );
   } catch (error, stack) {
     // Do not crash app startup if App Check activation fails in debug.
@@ -82,6 +91,9 @@ class AiLingoApp extends StatelessWidget {
       splitScreenMode: true,
       builder: (context, child) {
         return MaterialApp(
+          useInheritedMediaQuery: true,
+          locale: DevicePreview.locale(context),
+          builder: DevicePreview.appBuilder,
           title: AppStrings.appName,
           debugShowCheckedModeBanner: false,
           theme: ThemeData(

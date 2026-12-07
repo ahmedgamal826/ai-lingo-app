@@ -1,6 +1,7 @@
 import 'package:ai_lingo_admin_app/core/theme/app_colors.dart';
 import 'package:ai_lingo_admin_app/features/auth/views/auth_gate_view.dart';
 import 'package:ai_lingo_admin_app/firebase_options.dart';
+import 'package:device_preview/device_preview.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -18,29 +19,26 @@ import 'features/quizzes/widgets/quizzes_reload_on_login.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   runApp(
-    MultiBlocProvider(
-      providers: [
-        // load() is NOT called here: Firestore rules need a signed-in admin,
-        // so it runs after a successful login.
-        BlocProvider<QuizzesCubit>(
-          create: (_) => QuizzesCubit(
-            FirestoreQuizzesService(),
-            activityLog: LocalDashboardService(),
+    DevicePreview(
+      enabled: true, // Change to !kReleaseMode for debug only
+      builder: (context) => MultiBlocProvider(
+        providers: [
+          BlocProvider<QuizzesCubit>(
+            create: (_) => QuizzesCubit(
+              FirestoreQuizzesService(),
+              activityLog: LocalDashboardService(),
+            ),
           ),
-        ),
-        BlocProvider<AnnouncementsCubit>(
-          create: (_) => AnnouncementsCubit(
-            FirestoreAnnouncementsService(),
+          BlocProvider<AnnouncementsCubit>(
+            create: (_) => AnnouncementsCubit(FirestoreAnnouncementsService()),
           ),
+        ],
+        child: const QuizzesReloadOnLogin(
+          child: AdminProfileFeatureProvider(child: MyApp()),
         ),
-      ],
-      child: const QuizzesReloadOnLogin(
-        child: AdminProfileFeatureProvider(child: MyApp()),
       ),
     ),
   );
@@ -57,6 +55,9 @@ class MyApp extends StatelessWidget {
       splitScreenMode: true,
       builder: (context, child) {
         return MaterialApp(
+          useInheritedMediaQuery: true,
+          locale: DevicePreview.locale(context),
+          builder: DevicePreview.appBuilder,
           title: AppStrings.appName,
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
@@ -75,9 +76,7 @@ class MyApp extends StatelessWidget {
             ),
           ),
           home: child,
-          routes: {
-            ...adminProfileRoutes(),
-          },
+          routes: {...adminProfileRoutes()},
         );
       },
       child: const AdminAuthGate(),

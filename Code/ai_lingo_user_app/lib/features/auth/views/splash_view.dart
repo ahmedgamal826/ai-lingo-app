@@ -15,7 +15,7 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen> {
   /// Short brand beat only — routing starts immediately in parallel.
-  static const Duration _minBrandDuration = Duration(milliseconds: 900);
+  static const Duration _minBrandDuration = Duration(milliseconds: 2200);
 
   bool _navigated = false;
 
@@ -53,9 +53,7 @@ class _SplashScreenState extends State<SplashScreen> {
     // Keep splash branding at design size — system font/display scale
     // must not enlarge the logo or title.
     return MediaQuery(
-      data: MediaQuery.of(context).copyWith(
-        textScaler: TextScaler.noScaling,
-      ),
+      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
       child: Scaffold(
         backgroundColor: const Color(0xFFF8F9FC),
         body: SafeArea(
